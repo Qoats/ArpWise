@@ -74,10 +74,6 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: Cli) -> Result<(), String> {
-    if cli.timeout <= 0.0 {
-        return Err("timeout must be greater than zero.".into());
-    }
-
     if cli.update_vendors {
         let count = update_vendors()?;
         println!("Vendor database updated: {count} entries.");
@@ -115,9 +111,13 @@ fn run(cli: Cli) -> Result<(), String> {
     let (new_macs, offline) = if cli.no_history {
         (Default::default(), Vec::new())
     } else {
-        let (new_macs, history) = record_scan(&devices);
-        let offline = offline_devices(&devices, &history);
-        (new_macs, offline)
+        match record_scan(network, &devices) {
+            Ok((new_macs, history)) => (new_macs, offline_devices(&devices, &history)),
+            Err(error) => {
+                eprintln!("Warning: device history unavailable: {error}");
+                (Default::default(), Vec::new())
+            }
+        }
     };
 
     if let Some(path) = &cli.output {

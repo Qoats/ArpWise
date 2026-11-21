@@ -7,7 +7,7 @@ use std::net::Ipv4Addr;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Network {
     base: u32,
-    pub prefix: u8,
+    prefix: u8,
 }
 
 impl Network {
@@ -46,6 +46,20 @@ impl Network {
     pub fn base_addr(&self) -> Ipv4Addr {
         Ipv4Addr::from(self.base)
     }
+
+    pub fn prefix(&self) -> u8 {
+        self.prefix
+    }
+
+    pub(crate) fn validate_scan(&self) -> Result<(), String> {
+        if self.prefix < 16 {
+            return Err("Réseau trop grand : /16 ou plus petit uniquement.".into());
+        }
+        if !self.base_addr().is_private() {
+            return Err("ArpWise ne scanne que les réseaux IPv4 privés.".into());
+        }
+        Ok(())
+    }
 }
 
 impl fmt::Display for Network {
@@ -71,17 +85,19 @@ pub fn parse_network(value: &str) -> Result<Network, String> {
         .map_err(|_| format!("Préfixe invalide : {prefix}"))?;
 
     let network = Network::new(addr, prefix)?;
-    if !is_private(network.base_addr()) {
-        return Err("ArpWise ne scanne que les réseaux IPv4 privés.".into());
-    }
-    if network.prefix < 16 {
-        return Err("Réseau trop grand : /16 ou plus petit uniquement.".into());
-    }
+    network.validate_scan()?;
     Ok(network)
 }
 
-fn is_private(ip: Ipv4Addr) -> bool {
-    ip.is_private()
+fn scannable_interface_network(ip: Ipv4Addr, netmask: Ipv4Addr) -> Option<Network> {
+    let mask = u32::from(netmask);
+    let prefix = mask.leading_ones() as u8;
+    if mask != Network::mask_for(prefix) {
+        return None;
+    }
+    let network = Network::new(ip, prefix).ok()?;
+    network.validate_scan().ok()?;
+    Some(network)
 }
 
 /// The most relevant private interface: closest to a /24 LAN.
@@ -101,11 +117,7 @@ pub fn local_network_info() -> Option<LocalInfo> {
         let if_addrs::IfAddr::V4(v4) = iface.addr else {
             continue;
         };
-        if v4.ip.is_loopback() || v4.ip.is_link_local() || !v4.ip.is_private() {
-            continue;
-        }
-        let prefix = u32::from(v4.netmask).count_ones() as u8;
-        let Ok(network) = Network::new(v4.ip, prefix) else {
+        let Some(network) = scannable_interface_network(v4.ip, v4.netmask) else {
             continue;
         };
         candidates.push(LocalInfo {
@@ -148,5 +160,16 @@ mod tests {
         assert!(parse_network("10.0.0.0/8").is_err());
         assert!(parse_network("pas-un-reseau").is_err());
         assert!(parse_network("192.168.1.0/33").is_err());
+    }
+
+    #[test]
+    fn automatic_detection_only_accepts_scannable_interfaces() {
+        let ip = Ipv4Addr::new(10, 12, 1, 2);
+        assert!(scannable_interface_network(ip, Ipv4Addr::new(255, 0, 0, 0)).is_none());
+        assert!(scannable_interface_network(ip, Ipv4Addr::new(255, 0, 255, 0)).is_none());
+        assert_eq!(
+            scannable_interface_network(ip, Ipv4Addr::new(255, 255, 0, 0)),
+            Some(parse_network("10.12.0.0/16").unwrap()),
+        );
     }
 }

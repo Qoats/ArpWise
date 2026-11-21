@@ -73,7 +73,7 @@ fn sort_devices(devices: &mut [Device]) {
 #[cfg(windows)]
 fn discover(
     network: &Network,
-    _timeout: f64,
+    _timeout: Duration,
     progress: Option<Progress<'_>>,
 ) -> Result<Vec<Device>, String> {
     use windows_sys::Win32::NetworkManagement::IpHelper::SendARP;
@@ -114,11 +114,10 @@ fn discover(
 #[cfg(all(unix, not(target_os = "macos")))]
 fn discover(
     network: &Network,
-    timeout: f64,
+    timeout: Duration,
     progress: Option<Progress<'_>>,
 ) -> Result<Vec<Device>, String> {
     use std::net::UdpSocket;
-    use std::time::Duration;
 
     let socket = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
     socket.set_nonblocking(true).map_err(|e| e.to_string())?;
@@ -133,7 +132,7 @@ fn discover(
             report(index + 1, total);
         }
     }
-    thread::sleep(Duration::from_secs_f64(timeout));
+    thread::sleep(timeout);
 
     let table = std::fs::read_to_string("/proc/net/arp")
         .map_err(|_| "La table ARP /proc/net/arp est indisponible.".to_string())?;
@@ -158,7 +157,7 @@ fn discover(
 #[cfg(not(any(windows, all(unix, not(target_os = "macos")))))]
 fn discover(
     _network: &Network,
-    _timeout: f64,
+    _timeout: Duration,
     _progress: Option<Progress<'_>>,
 ) -> Result<Vec<Device>, String> {
     Err("Système non pris en charge : ArpWise fonctionne sous Windows et Linux.".into())
@@ -170,6 +169,11 @@ pub fn scan_network(
     timeout: f64,
     progress: Option<Progress<'_>>,
 ) -> Result<Vec<Device>, String> {
+    network.validate_scan()?;
+    let timeout = Duration::try_from_secs_f64(timeout)
+        .ok()
+        .filter(|timeout| !timeout.is_zero())
+        .ok_or_else(|| "Le délai de scan doit être positif, fini et représentable.".to_string())?;
     let debug = std::env::var_os("ARPWISE_DEBUG").is_some();
     let started = Instant::now();
 
@@ -216,6 +220,22 @@ fn resolve_hostnames(devices: &mut [Device], budget: Duration) {
             }
             // Timed out, or every lookup has answered.
             Err(_) => break,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_requests_before_discovery() {
+        let oversized = Network::new(Ipv4Addr::new(10, 0, 0, 1), 8).unwrap();
+        assert!(scan_network(&oversized, 1.0, None).is_err());
+
+        let network = Network::new(Ipv4Addr::new(10, 0, 0, 1), 24).unwrap();
+        for timeout in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::MAX] {
+            assert!(scan_network(&network, timeout, None).is_err());
         }
     }
 }

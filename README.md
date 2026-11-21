@@ -111,17 +111,17 @@ arpwise ports 192.168.1.10 --range 22,80,8000-8100
 arpwise wake aa:bb:cc:dd:ee:ff
 ```
 
-Devices are remembered between scans: new ones are flagged `NEW`, and known devices that do not answer are listed. Use `--no-history` to turn this off.
+Devices are remembered per IPv4 subnet: new ones are flagged `NEW`, and known devices that do not answer are listed. Use `--no-history` to turn this off.
 
 ## Graphical app
 
-Run `arpwise-gui`. The network is detected automatically. Click **Scanner**, select a device to see its details, or right-click it for quick actions. Use **Exporter…** to save the list and **Fabricants** to download the manufacturer database. Theme, zoom, automatic rescans, columns and more are in the **Réglages** tab.
+Run `arpwise-gui`. Leave the **Réseau** field empty for automatic detection, or enter a private IPv4 subnet. Click **Scanner**, select a device to see its details, or right-click it for quick actions. Use **Exporter…** to save the list and **Fabricants** to download the manufacturer database. To request your public IP and its approximate location from ipapi.co, click **Actualiser** in the **Réseau** tab. Theme, zoom, automatic rescans, columns and more are in the **Réglages** tab.
 
 **Demo mode.** Set `ARPWISE_DEMO=1` to open the app with made-up devices and no scan. Handy for screenshots.
 
 ## Where your data lives
 
-`%APPDATA%\ArpWise` on Windows, `~/.config/ArpWise` on Linux: labels (`devices.json`), history (`history.json`), settings (`settings.json`) and manufacturers (`oui.csv`). Data from the earlier name, NetScanPy, is moved there automatically.
+`%APPDATA%\ArpWise` on Windows, `~/.config/ArpWise` on Linux: labels (`devices.json`), one history file per IPv4 subnet (under `history/`), settings (`settings.json`) and manufacturers (`oui.csv`). On the first scan of a subnet, matching entries are imported from the old `history.json` based on their last known IP address. Data from the earlier name, NetScanPy, is moved there automatically.
 
 ## Limits
 

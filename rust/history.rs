@@ -1,10 +1,15 @@
 //! Persistent device history: first/last seen and new-device detection.
 
 use std::collections::{BTreeMap, HashSet};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, ErrorKind};
+use std::net::Ipv4Addr;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 use crate::config::{config_dir, normalize_mac};
+use crate::network::Network;
 use crate::scanner::Device;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -18,30 +23,65 @@ pub struct Entry {
 
 pub type History = BTreeMap<String, Entry>;
 
-fn history_file() -> std::path::PathBuf {
-    config_dir().join("history.json")
+fn read_history(path: &Path) -> io::Result<Option<History>> {
+    match File::open(path) {
+        Ok(file) => serde_json::from_reader(io::BufReader::new(file))
+            .map(Some)
+            .map_err(io::Error::from),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
-pub fn load_history() -> History {
-    std::fs::read_to_string(history_file())
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default()
-}
-
-fn save_history(history: &History) -> Result<(), String> {
-    let json = serde_json::to_string_pretty(history).map_err(|e| e.to_string())?;
-    std::fs::write(history_file(), json).map_err(|e| e.to_string())
+fn save_history(path: &Path, dir: &Path, history: &History) -> io::Result<()> {
+    let mut file = tempfile::NamedTempFile::new_in(dir)?;
+    serde_json::to_writer_pretty(file.as_file_mut(), history)?;
+    file.as_file().sync_all()?;
+    file.persist(path)?;
+    Ok(())
 }
 
 fn now() -> String {
     chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()
 }
 
-/// Record a scan. Returns the MACs never seen before and the updated history.
-/// On the very first scan nothing is flagged as new.
-pub fn record_scan(devices: &[Device]) -> (HashSet<String>, History) {
-    let mut history = load_history();
+/// Record a scan for one subnet. The first scan without prior history flags no devices.
+pub fn record_scan(network: Network, devices: &[Device]) -> io::Result<(HashSet<String>, History)> {
+    record_scan_in(&config_dir(), network, devices)
+}
+
+fn record_scan_in(
+    config: &Path,
+    network: Network,
+    devices: &[Device],
+) -> io::Result<(HashSet<String>, History)> {
+    let dir = config.join("history");
+    fs::create_dir_all(&dir)?;
+    let stem = format!("{}-{}", network.base_addr(), network.prefix());
+    let path = dir.join(format!("{stem}.json"));
+
+    // Keep the lock on a separate file so it survives replacement of the JSON file.
+    let lock = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(dir.join(format!("{stem}.lock")))?;
+    lock.lock()?;
+
+    let mut history = match read_history(&path)? {
+        Some(history) => history,
+        None => {
+            let mut legacy = read_history(&config.join("history.json"))?.unwrap_or_default();
+            legacy.retain(|_, entry| {
+                entry
+                    .last_ip
+                    .parse::<Ipv4Addr>()
+                    .is_ok_and(|ip| network.contains(ip))
+            });
+            legacy
+        }
+    };
     let first_run = history.is_empty();
     let stamp = now();
     let mut new_macs = HashSet::new();
@@ -61,9 +101,8 @@ pub fn record_scan(devices: &[Device]) -> (HashSet<String>, History) {
         entry.vendor = device.vendor.clone();
     }
 
-    // Losing the history must not break a scan.
-    let _ = save_history(&history);
-    (new_macs, history)
+    save_history(&path, &dir, &history)?;
+    Ok((new_macs, history))
 }
 
 /// Known devices that did not answer this time, most recently seen first.
@@ -76,4 +115,73 @@ pub fn offline_devices(devices: &[Device], history: &History) -> Vec<(String, En
         .collect();
     offline.sort_by(|a, b| b.1.last_seen.cmp(&a.1.last_seen));
     offline
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::network::parse_network;
+
+    fn device(a: u8, b: u8, mac: &str) -> Device {
+        Device::new(Ipv4Addr::new(192, 168, a, b), mac.to_string())
+    }
+
+    #[test]
+    fn records_new_and_offline_devices_within_their_subnet() {
+        let config = tempfile::tempdir().unwrap();
+        let home = parse_network("192.168.1.0/24").unwrap();
+        let work = parse_network("192.168.2.0/24").unwrap();
+        let laptop = device(1, 2, "02:00:00:00:00:01");
+        let printer = device(1, 3, "02:00:00:00:00:02");
+        let (new, _) = record_scan_in(config.path(), home, &[laptop]).unwrap();
+        assert!(new.is_empty());
+
+        let (new, history) = record_scan_in(config.path(), work, &[]).unwrap();
+        assert!(new.is_empty());
+        assert!(history.is_empty());
+
+        let (new, history) =
+            record_scan_in(config.path(), home, std::slice::from_ref(&printer)).unwrap();
+        assert!(new.contains(&printer.mac));
+        let offline = offline_devices(&[printer], &history);
+        assert_eq!(offline.len(), 1);
+        assert_eq!(offline[0].1.last_ip, "192.168.1.2");
+    }
+
+    #[test]
+    fn imports_matching_legacy_devices_and_preserves_the_original_file() {
+        let config = tempfile::tempdir().unwrap();
+        let path = config.path().join("history.json");
+        let legacy = History::from([
+            ("02:00:00:00:00:01".into(), Entry {
+                last_ip: "192.168.1.2".into(),
+                first_seen: "2026-01-01T12:00:00".into(),
+                ..Entry::default()
+            }),
+            ("02:00:00:00:00:02".into(), Entry {
+                last_ip: "192.168.2.3".into(),
+                ..Entry::default()
+            }),
+        ]);
+        let original = serde_json::to_vec(&legacy).unwrap();
+        fs::write(&path, &original).unwrap();
+
+        let network = parse_network("192.168.1.0/24").unwrap();
+        let (_, history) = record_scan_in(config.path(), network, &[]).unwrap();
+        assert_eq!(history.len(), 1);
+        assert_eq!(history["02:00:00:00:00:01"].first_seen, "2026-01-01T12:00:00");
+        assert_eq!(fs::read(path).unwrap(), original);
+    }
+
+    #[test]
+    fn reports_a_damaged_history_without_overwriting_it() {
+        let config = tempfile::tempdir().unwrap();
+        let network = parse_network("192.168.1.0/24").unwrap();
+        record_scan_in(config.path(), network, &[]).unwrap();
+        let path = config.path().join("history/192.168.1.0-24.json");
+        fs::write(&path, b"invalid JSON").unwrap();
+
+        assert!(record_scan_in(config.path(), network, &[]).is_err());
+        assert_eq!(fs::read(path).unwrap(), b"invalid JSON");
+    }
 }

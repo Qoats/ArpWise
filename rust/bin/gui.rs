@@ -79,9 +79,9 @@ struct Row {
 }
 
 struct ScanOutput {
+    network: Network,
     devices: Vec<Device>,
-    new_macs: HashSet<String>,
-    history: History,
+    history: std::io::Result<(HashSet<String>, History)>,
 }
 
 enum Msg {
@@ -163,6 +163,7 @@ struct App {
     network_input: String,
     local: Option<LocalInfo>,
     public: Option<Result<PublicInfo, String>>,
+    public_loading: bool,
 
     rows: Vec<Row>,
     new_macs: HashSet<String>,
@@ -219,9 +220,10 @@ impl App {
         let mut app = Self {
             tx,
             rx,
-            network_input: local.as_ref().map(|l| l.network.to_string()).unwrap_or_default(),
+            network_input: String::new(),
             local,
             public: None,
+            public_loading: false,
             rows: Vec::new(),
             new_macs: HashSet::new(),
             labels: load_labels(),
@@ -262,11 +264,8 @@ impl App {
         };
         if app.demo {
             app.load_demo();
-        } else {
-            app.refresh_public(&cc.egui_ctx);
-            if scan_on_start {
-                app.start_scan(&cc.egui_ctx);
-            }
+        } else if scan_on_start {
+            app.start_scan(&cc.egui_ctx);
         }
         if !show_splash {
             cc.egui_ctx.set_zoom_factor(scale);
@@ -382,10 +381,9 @@ impl App {
         }
         // Re-detect: the machine may have changed network.
         self.local = local_network_info();
-        if let Some(local) = &self.local {
-            self.network_input = local.network.to_string();
-        }
-        let network = match parse_network(&self.network_input) {
+        self.last_scan = Instant::now();
+        let detected = self.local.as_ref().map(|info| info.network);
+        let network = match scan_target(&self.network_input, detected) {
             Ok(network) => network,
             Err(error) => {
                 self.status = error;
@@ -394,7 +392,6 @@ impl App {
         };
 
         self.scanning = true;
-        self.last_scan = Instant::now();
         self.scan_started = Instant::now();
         self.done.store(0, Ordering::Relaxed);
         self.total.store(network.hosts().len(), Ordering::Relaxed);
@@ -412,8 +409,8 @@ impl App {
             };
             let result = scan_network(&network, 1.0, Some(&report)).map(|mut devices| {
                 ping_all(&mut devices, ping_timeout);
-                let (new_macs, history) = record_scan(&devices);
-                ScanOutput { devices, new_macs, history }
+                let history = record_scan(network, &devices);
+                ScanOutput { network, devices, history }
             });
             let _ = tx.send(Msg::Scan(result));
             ctx.request_repaint();
@@ -421,6 +418,8 @@ impl App {
     }
 
     fn refresh_public(&mut self, ctx: &egui::Context) {
+        self.public_loading = true;
+        self.public = None;
         let (tx, ctx) = (self.tx.clone(), ctx.clone());
         std::thread::spawn(move || {
             let _ = tx.send(Msg::Public(fetch_public_info()));
@@ -450,7 +449,10 @@ impl App {
                     self.scanning = false;
                     self.status = format!("Échec du scan : {error}");
                 }
-                Msg::Public(result) => self.public = Some(result),
+                Msg::Public(result) => {
+                    self.public_loading = false;
+                    self.public = Some(result);
+                }
                 Msg::Vendors(result) => {
                     self.busy = false;
                     self.status = match result {
@@ -478,6 +480,8 @@ impl App {
         self.scan_secs = self.scan_started.elapsed().as_secs_f64();
         self.gateway = guess_gateway(&output.devices);
         let gateway = self.gateway;
+        let history_error = output.history.as_ref().err().map(ToString::to_string);
+        let (new_macs, history) = output.history.unwrap_or_default();
 
         for device in &output.devices {
             if let Some(ms) = device.latency_ms {
@@ -490,8 +494,7 @@ impl App {
         }
 
         let stamp = |mac: &str| -> (String, String) {
-            output
-                .history
+            history
                 .get(&normalize_mac(mac))
                 .map(|e| (e.first_seen.clone(), e.last_seen.clone()))
                 .unwrap_or_default()
@@ -506,7 +509,7 @@ impl App {
             })
             .collect();
 
-        for (mac, entry) in offline_devices(&output.devices, &output.history) {
+        for (mac, entry) in offline_devices(&output.devices, &history) {
             if let Ok(ip) = entry.last_ip.parse::<Ipv4Addr>() {
                 let mut device = Device::new(ip, mac);
                 device.hostname = entry.hostname.clone();
@@ -524,17 +527,20 @@ impl App {
         let online = output.devices.len();
         self.status = format!(
             "{online} appareil(s) en ligne · {} · scan en {:.1} s",
-            self.network_input, self.scan_secs
+            output.network, self.scan_secs
         );
-        if !output.new_macs.is_empty() {
-            self.status += &format!(" · {} nouveau(x)", output.new_macs.len());
+        if !new_macs.is_empty() {
+            self.status += &format!(" · {} nouveau(x)", new_macs.len());
         }
         if !has_vendor_database() {
             self.status += " · le bouton « Fabricants » permet d’identifier les marques";
         }
+        if let Some(error) = history_error {
+            self.status += &format!(" · Historique indisponible : {error}");
+        }
 
         self.rows = rows;
-        self.new_macs = output.new_macs;
+        self.new_macs = new_macs;
 
         let still_there = self
             .selected_mac
@@ -771,6 +777,8 @@ impl App {
                     act = Some(MenuAct::About);
                 }
             });
+
+            window_controls(ui, ctx);
         });
 
         self.settings_changed(ctx, &before);
@@ -839,11 +847,16 @@ impl App {
             ui.label(RichText::new("ArpWise").size(18.0).strong());
             ui.add_space(16.0);
             ui.label(RichText::new("Réseau").color(muted(ui)));
+            let automatic = self.local.as_ref().map_or_else(
+                || "Détection automatique".to_string(),
+                |info| format!("Automatique · {}", info.network),
+            );
             ui.add(
                 egui::TextEdit::singleline(&mut self.network_input)
-                    .hint_text("Détection automatique du réseau…")
+                    .hint_text(automatic)
                     .desired_width(220.0),
-            );
+            )
+            .on_hover_text("Laissez le champ vide pour détecter le réseau automatiquement.");
 
             let scan = egui::Button::new(
                 RichText::new(if self.scanning { "Analyse…" } else { "Scanner" })
@@ -1410,8 +1423,14 @@ impl App {
         ui.label(RichText::new("Connexion Internet").size(14.0).strong());
         ui.add_space(6.0);
         match &self.public {
-            None => {
+            None if self.public_loading => {
                 ui.label(RichText::new("Chargement…").color(muted(ui)));
+            }
+            None => {
+                ui.label(
+                    RichText::new("Cliquez sur « Actualiser » pour interroger ipapi.co.")
+                        .color(muted(ui)),
+                );
             }
             Some(Err(error)) => {
                 ui.label(RichText::new(error).color(muted(ui)));
@@ -1427,8 +1446,10 @@ impl App {
         }
 
         ui.horizontal(|ui| {
-            if ui.button("Actualiser").clicked() {
-                self.public = None;
+            if ui
+                .add_enabled(!self.public_loading && !self.demo, egui::Button::new("Actualiser"))
+                .clicked()
+            {
                 self.refresh_public(ctx);
             }
             let map_url = match &self.public {
@@ -1785,6 +1806,113 @@ impl App {
     }
 }
 
+fn scan_target(input: &str, detected: Option<Network>) -> Result<Network, String> {
+    if input.trim().is_empty() {
+        detected.ok_or_else(|| "Aucun réseau IPv4 privé utilisable n'a été détecté.".to_string())
+    } else {
+        parse_network(input)
+    }
+}
+
+fn window_controls(ui: &mut egui::Ui, ctx: &egui::Context) {
+    use egui::ViewportCommand::{Close, Maximized, Minimized, StartDrag};
+
+    let maximized = ctx.input(|input| input.viewport().maximized == Some(true));
+    let size_label = if maximized { "Restaurer" } else { "Agrandir" };
+
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        for (label, command) in [
+            ("Fermer", Close),
+            (size_label, Maximized(!maximized)),
+            ("Réduire", Minimized(true)),
+        ] {
+            let button = egui::Button::new("").min_size(egui::vec2(38.0, 30.0));
+            let response = ui.add(button).on_hover_text(label);
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+            paint_window_icon(ui, &response, &command);
+            if response.clicked() {
+                ctx.send_viewport_cmd(command);
+            }
+        }
+
+        let drag = ui.allocate_response(ui.available_size(), egui::Sense::click_and_drag());
+        if drag.double_clicked() {
+            ctx.send_viewport_cmd(Maximized(!maximized));
+        } else if drag.drag_started_by(egui::PointerButton::Primary) {
+            ctx.send_viewport_cmd(StartDrag);
+        }
+    });
+}
+
+fn paint_window_icon(ui: &egui::Ui, response: &egui::Response, command: &egui::ViewportCommand) {
+    use egui::ViewportCommand::{Close, Maximized, Minimized};
+
+    let center = response.rect.center();
+    let point = |x, y| center + egui::vec2(x, y);
+    let stroke = egui::Stroke::new(1.3, ui.style().interact(response).fg_stroke.color);
+    let painter = ui.painter();
+    let outline = |offset| {
+        painter.rect_stroke(
+            egui::Rect::from_center_size(center + offset, egui::vec2(9.0, 8.0)),
+            0.5,
+            stroke,
+            egui::StrokeKind::Inside,
+        );
+    };
+
+    match command {
+        Close => {
+            painter.line_segment([point(-4.0, -4.0), point(4.0, 4.0)], stroke);
+            painter.line_segment([point(-4.0, 4.0), point(4.0, -4.0)], stroke);
+        }
+        Maximized(true) => outline(egui::Vec2::ZERO),
+        Maximized(false) => {
+            painter.add(egui::Shape::line(
+                vec![point(-2.5, -5.5), point(5.5, -5.5), point(5.5, 2.5)],
+                stroke,
+            ));
+            outline(egui::vec2(-1.5, 1.5));
+        }
+        Minimized(_) => {
+            painter.line_segment([point(-4.5, 2.0), point(4.5, 2.0)], stroke);
+        }
+        _ => {}
+    }
+}
+
+fn resize_window_from_edges(ctx: &egui::Context) {
+    use egui::{CursorIcon, ResizeDirection};
+
+    let (maximized, position, pressed) = ctx.input(|input| {
+        (
+            input.viewport().maximized == Some(true),
+            input.pointer.hover_pos(),
+            input.pointer.primary_pressed(),
+        )
+    });
+    let Some(position) = position.filter(|_| !maximized) else {
+        return;
+    };
+    let inner = ctx.content_rect().shrink(4.0);
+    let horizontal = i8::from(position.x > inner.right()) - i8::from(position.x < inner.left());
+    let vertical = i8::from(position.y > inner.bottom()) - i8::from(position.y < inner.top());
+    let (direction, cursor) = match (horizontal, vertical) {
+        (-1, -1) => (ResizeDirection::NorthWest, CursorIcon::ResizeNorthWest),
+        (0, -1) => (ResizeDirection::North, CursorIcon::ResizeNorth),
+        (1, -1) => (ResizeDirection::NorthEast, CursorIcon::ResizeNorthEast),
+        (-1, 0) => (ResizeDirection::West, CursorIcon::ResizeWest),
+        (1, 0) => (ResizeDirection::East, CursorIcon::ResizeEast),
+        (-1, 1) => (ResizeDirection::SouthWest, CursorIcon::ResizeSouthWest),
+        (0, 1) => (ResizeDirection::South, CursorIcon::ResizeSouth),
+        (1, 1) => (ResizeDirection::SouthEast, CursorIcon::ResizeSouthEast),
+        _ => return,
+    };
+    ctx.set_cursor_icon(cursor);
+    if pressed {
+        ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(direction));
+    }
+}
+
 fn type_color(kind: DeviceType) -> Color32 {
     if kind == DeviceType::Unknown { bad() } else { fg() }
 }
@@ -1985,7 +2113,6 @@ impl eframe::App for App {
             let t = self.splash_start.elapsed().as_secs_f32();
 
             if self.splash_closing == 0 && t >= SPLASH_MIN && (!self.scanning || t >= SPLASH_MAX) {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(true));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Resizable(true));
                 ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(1040.0, 600.0)));
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(1280.0, 760.0)));
@@ -2092,6 +2219,7 @@ impl eframe::App for App {
 
         self.dialogs(&ctx);        self.dialogs(&ctx);
         self.tool_dialogs(&ctx);
+        resize_window_from_edges(&ctx);
 
         // Remember the chosen view.
         let map_view = self.view == View::Map;
@@ -2106,6 +2234,7 @@ fn main() -> eframe::Result {
     let settings = load_settings();
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("ArpWise")
+        .with_decorations(false)
         .with_icon(
             eframe::icon_data::from_png_bytes(include_bytes!("../../assets/icon.png"))
                 .expect("valid embedded icon"),
@@ -2113,7 +2242,6 @@ fn main() -> eframe::Result {
     viewport = if settings.show_splash {
         // Small borderless window the size of the logo; it grows afterwards.
         viewport
-            .with_decorations(false)
             .with_resizable(false)
             .with_inner_size([450.0, 166.0])
     } else {
@@ -2126,4 +2254,19 @@ fn main() -> eframe::Result {
     }
     let options = eframe::NativeOptions { viewport, ..Default::default() };
     eframe::run_native("ArpWise", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn manual_network_takes_precedence_over_detection() {
+        let detected = Some(parse_network("192.168.1.0/24").unwrap());
+        let manual = parse_network("192.168.2.0/24").unwrap();
+        assert_eq!(scan_target("192.168.2.12/24", detected), Ok(manual));
+        assert_eq!(scan_target(" ", detected), Ok(detected.unwrap()));
+        assert!(scan_target("10.0.0.0/8", detected).is_err());
+        assert!(scan_target("", None).is_err());
+    }
 }

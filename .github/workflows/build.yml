@@ -6,19 +6,34 @@ name: Build and package
 # and publish to npm and crates.io when their tokens are configured.
 on:
   workflow_dispatch:
+  pull_request:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+
   # ---------------------------------------------------------------- Windows --
   windows:
     name: Windows ${{ matrix.label }}
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -85,6 +100,7 @@ jobs:
   # ------------------------------------------------------------------ Linux --
   linux:
     name: Linux ${{ matrix.label }} (deb + rpm)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -144,7 +160,9 @@ jobs:
   release:
     name: GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux]
+    needs: [test, windows, linux]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -178,6 +196,8 @@ jobs:
     name: Scoop and winget manifests
     if: startsWith(github.ref, 'refs/tags/v')
     needs: release
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
