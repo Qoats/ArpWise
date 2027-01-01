@@ -12,6 +12,7 @@ use arpwise::tools::{
 
 use crate::state::App;
 use crate::widgets::muted;
+use crate::window::LOGO_BACKGROUND;
 
 impl App {
     /// Dialogs for the manual tools (Wake-on-LAN, ping/ports on any address)
@@ -160,13 +161,20 @@ impl App {
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
                 ui.vertical_centered(|ui| {
-                    ui.add(
-                        egui::Image::new(egui::load::SizedTexture::new(
-                            self.logo.id(),
-                            egui::vec2(270.0, 100.0),
-                        ))
-                        .corner_radius(egui::CornerRadius::same(10)),
-                    );
+                    // The wordmark is white: draw it on a dark brand plate so
+                    // it stays readable in the light theme too.
+                    let aspect = self.logo.size_vec2().x / self.logo.size_vec2().y;
+                    let logo_size = egui::vec2(234.0, 234.0 / aspect);
+                    egui::Frame::new()
+                        .fill(LOGO_BACKGROUND)
+                        .corner_radius(egui::CornerRadius::same(10))
+                        .inner_margin(egui::Margin::symmetric(18, 10))
+                        .show(ui, |ui| {
+                            ui.add(egui::Image::new(egui::load::SizedTexture::new(
+                                self.logo.id(),
+                                logo_size,
+                            )));
+                        });
                     ui.add_space(8.0);
                     ui.label(RichText::new("ArpWise").size(20.0).strong());
                     ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));

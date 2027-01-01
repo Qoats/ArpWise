@@ -16,6 +16,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 - GUI source split into modules under `rust/bin/gui/` (state, theme, widgets,
   scan, actions, menu, table, map, side panel, dialogs, window).
+- GUI: the splash screen and the About dialog now show the current Qoats
+  wordmark on the dark brand background instead of the old illustrated logo.
 - Documentation: `cargo install arpwise` and the Scoop bucket are now
   documented in the README and on the website.
 

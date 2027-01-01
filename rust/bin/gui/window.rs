@@ -10,24 +10,39 @@ pub(crate) const SPLASH_MIN: f32 = 5.0;
 
 pub(crate) const SPLASH_MAX: f32 = 20.0;
 
+/// The white Qoats wordmark, shown on the splash screen and in the About dialog.
+pub(crate) const LOGO_PNG: &[u8] = include_bytes!("../../../assets/qoats-wordmark.png");
+
+/// Dark brand background the wordmark is drawn on (#0c0d0d, as on qoats.org).
+pub(crate) const LOGO_BACKGROUND: Color32 = Color32::from_rgb(0x0c, 0x0d, 0x0d);
+
 impl App {
-    /// Small borderless loading window, exactly the size of the logo.
+    /// Small borderless loading window showing the wordmark, with room for the
+    /// loading dots beneath it.
     pub(crate) fn splash(&self, ui: &mut egui::Ui, t: f32) {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(self.splash_bg))
             .show(ui, |ui| {
                 let rect = ui.max_rect();
                 let alpha = ((t / 0.5).clamp(0.0, 1.0) * 255.0) as u8;
+
+                // Keep the wordmark's aspect ratio: fit it above the loading
+                // dots instead of stretching it over the whole window.
+                let texture = self.logo.size_vec2();
+                let aspect = texture.x / texture.y;
+                let width = (rect.width() - 64.0).min((rect.height() - 48.0) * aspect);
+                let size = egui::vec2(width, width / aspect);
+                let center = egui::pos2(rect.center().x, rect.center().y - 6.0);
                 ui.put(
-                    rect,
-                    egui::Image::new(egui::load::SizedTexture::new(self.logo.id(), rect.size()))
+                    egui::Rect::from_center_size(center, size),
+                    egui::Image::new(egui::load::SizedTexture::new(self.logo.id(), size))
                         .tint(Color32::from_white_alpha(alpha)),
                 );
 
                 // Windows 10 style loading animation, as a line: five dots
                 // slide from left to right, fast at the edges and slow in
                 // the middle, one after the other.
-                let ink = Color32::from_rgb(0x2a, 0x20, 0x1a);
+                let ink = Color32::from_rgb(0xf4, 0xf2, 0xee);
                 let y = rect.bottom() - 12.0;
                 let cycle = (t / 2.2).fract();
                 for i in 0..5 {
@@ -146,24 +161,34 @@ pub(crate) fn resize_window_from_edges(ctx: &egui::Context) {
     }
 }
 
-/// Decode the embedded publisher logo; returns the texture and its
-/// background colour so the splash screen blends in seamlessly.
+/// Decode the embedded Qoats wordmark (white on transparent); returns the
+/// texture and the dark brand background the splash screen draws behind it.
 pub(crate) fn load_logo(ctx: &egui::Context) -> (egui::TextureHandle, Color32) {
-    let bytes = include_bytes!("../../../assets/qoats-logo.jpg");
-    let rgba = image::load_from_memory(bytes)
+    let rgba = image::load_from_memory(LOGO_PNG)
         .expect("valid embedded logo")
         .to_rgba8();
     let (w, h) = (rgba.width() as usize, rgba.height() as usize);
-    let corner = rgba.get_pixel(2, 2);
-    let background = Color32::from_rgb(corner[0], corner[1], corner[2]);
     let color_image = egui::ColorImage::from_rgba_unmultiplied([w, h], rgba.as_raw());
-    let texture = ctx.load_texture("qoats-logo", color_image, egui::TextureOptions::LINEAR);
-    (texture, background)
+    let texture = ctx.load_texture("qoats-wordmark", color_image, egui::TextureOptions::LINEAR);
+    (texture, LOGO_BACKGROUND)
 }
 
 /// Put the window in the middle of the screen it is on.
 pub(crate) fn center_window(ctx: &egui::Context) {
     if let Some(command) = egui::ViewportCommand::center_on_screen(ctx) {
         ctx.send_viewport_cmd(command);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn embedded_wordmark_decodes() {
+        let rgba = image::load_from_memory(LOGO_PNG)
+            .expect("valid embedded wordmark")
+            .to_rgba8();
+        assert_eq!((rgba.width(), rgba.height()), (1934, 460));
     }
 }
