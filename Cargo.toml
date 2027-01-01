@@ -41,7 +41,7 @@ path = "rust/bin/cli.rs"
 
 [[bin]]
 name = "arpwise-gui"
-path = "rust/bin/gui.rs"
+path = "rust/bin/gui/main.rs"
 
 [profile.release]
 lto = true
