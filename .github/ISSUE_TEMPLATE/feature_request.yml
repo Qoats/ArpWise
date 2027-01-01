@@ -1,0 +1,47 @@
+name: Feature request
+description: Suggest an improvement or a new feature for ArpWise
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ArpWise deliberately stays small, driver-free and works without
+        administrator rights. Features that need a kernel driver, Npcap or raw
+        sockets are out of scope, and scans are limited to private IPv4
+        networks of /16 or smaller.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do that ArpWise does not let you do today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Suggested solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - GUI (arpwise-gui)
+        - Command line (arpwise)
+        - Build / packaging
+        - Website / documentation
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints
+      options:
+        - label: This feature works without administrator rights or extra drivers
+        - label: This feature does not add telemetry or unsolicited network access

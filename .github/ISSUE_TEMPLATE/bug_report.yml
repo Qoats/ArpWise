@@ -1,0 +1,75 @@
+name: Bug report
+description: Something in ArpWise does not work as expected
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Do not include real MAC addresses, hostnames
+        or public IP addresses if you consider them private; made-up values are
+        fine. For security issues, use the process in SECURITY.md instead.
+        Please scan only networks you own or are authorized to inspect.
+  - type: input
+    id: version
+    attributes:
+      label: ArpWise version
+      description: Shown in the title bar of the "About" dialog, or `arpwise --version`.
+      placeholder: "0.5.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (Debian/Ubuntu)
+        - Linux (Fedora/openSUSE)
+        - Linux (other)
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - GUI (arpwise-gui)
+        - Command line (arpwise)
+        - Build / packaging
+        - Website / documentation
+    validations:
+      required: true
+  - type: input
+    id: install
+    attributes:
+      label: How was it installed?
+      placeholder: MSI, zip, deb, rpm, cargo install, npm, Scoop, winget
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you do, and on what kind of network (single subnet, /16, Wi-Fi, VPN, several adapters…)?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include any error message shown in the status bar or the terminal.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Debug output (optional)
+      description: Output of the command line with `ARPWISE_DEBUG=1` set, or a screenshot.
+      render: text

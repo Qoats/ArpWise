@@ -127,6 +127,10 @@ Run `arpwise-gui`. Leave the **Réseau** field empty for automatic detection, or
 
 ArpWise finds devices on the same local IPv4 subnet. ARP does not cross routers, so devices on other routed networks are out of reach. Only private networks of /16 or smaller are scanned.
 
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to build, test and submit changes, and [SECURITY.md](SECURITY.md) to report a vulnerability privately.
+
 ## Publisher
 
 ArpWise is made by **Qoats** — *software with a spine*. Contact: support@axim.ch
