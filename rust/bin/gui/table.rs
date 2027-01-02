@@ -165,7 +165,9 @@ impl App {
         let mut pending: Option<(Action, Device)> = None;
 
         let st = self.settings.clone();
-        let row_height = if st.compact { 24.0 } else { 31.0 };
+        // `TableBuilder::rows` adds the vertical item spacing (8 px) to this
+        // height: 25 + 8 = 33 px per row, so all 11 demo rows fit at 760 px.
+        let row_height = if st.compact { 18.0 } else { 25.0 };
         let slow = st.slow_ms;
 
         let mut cols: Vec<(SortBy, &str, Column)> =
