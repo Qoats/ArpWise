@@ -5,65 +5,126 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Confidentialité – ArpWise</title>
   <meta name="description" content="Ce qu’ArpWise enregistre, ce qu’il envoie, et à qui.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://qoats.github.io/ArpWise/confidentialite.html">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="ArpWise">
+  <meta property="og:title" content="Confidentialité – ArpWise">
+  <meta property="og:description" content="Ce qu’ArpWise enregistre, ce qu’il envoie, et à qui.">
+  <link rel="canonical" href="https://qoats.github.io/ArpWise/confidentialite.html">
   <link rel="icon" type="image/png" href="assets/icon.png">
   <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
 </head>
 <body>
 
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="./"><img src="assets/icon.png" alt="">ArpWise</a>
-    <nav>
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 015.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.27 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A10.52 10.52 0 0023.5 12C23.5 5.65 18.35.5 12 .5z"/></symbol>
+</svg>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="./">
+      <img src="assets/icon.png" width="30" height="30" alt="">
+      ArpWise
+    </a>
+    <nav class="nav" aria-label="Navigation principale">
       <a href="./#fonctions">Fonctions</a>
-      <a href="./#questions">Questions</a>
-      <a class="cta" href="./#telecharger">Télécharger</a>
+      <a href="./#apercu">Aperçu</a>
+      <a href="./#telecharger">Télécharger</a>
+      <a href="./#questions">FAQ</a>
     </nav>
+    <div class="header-actions">
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Passer au thème clair" title="Passer au thème clair">
+        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+      </button>
+      <a class="icon-btn header-github" href="https://github.com/Qoats/ArpWise" aria-label="Code source sur GitHub" title="Code source sur GitHub">
+        <svg class="icon icon-fill" aria-hidden="true"><use href="#i-github"/></svg>
+      </a>
+      <a class="btn btn-primary btn-sm header-cta" href="./#telecharger">Télécharger</a>
+    </div>
   </div>
 </header>
 
-<main>
-  <div class="wrap page">
-    <h1>Confidentialité</h1>
-    <p>ArpWise conserve l’historique des appareils et les réglages sur votre ordinateur. La consultation de l’IP publique et de sa localisation est déclenchée à votre demande. Dernière mise à jour le 21 novembre 2026.</p>
+<main id="contenu">
+  <div class="wrap">
+    <article class="page page-inner">
+      <header class="page-head">
+        <p class="eyebrow">Vie privée</p>
+        <h1>Confidentialité</h1>
+        <p class="page-meta"><span class="eyebrow-dot" aria-hidden="true"></span>Dernière mise à jour : 2 janvier 2027</p>
+        <p class="page-lede">ArpWise conserve l’historique des appareils et les réglages sur votre ordinateur. La consultation de l’IP publique et de sa localisation est déclenchée à votre demande.</p>
+      </header>
 
-    <h2>Ce qu’ArpWise ne fait pas</h2>
-    <ul>
-      <li>Pas de compte, pas d’inscription.</li>
-      <li>Pas de publicité, pas d’outil de statistiques, pas de traçage.</li>
-      <li>Pas de serveur dédié : ArpWise n’envoie aucune donnée à Qoats.</li>
-    </ul>
+      <h2>Ce qu’ArpWise ne fait pas</h2>
+      <ul>
+        <li>Pas de compte, pas d’inscription.</li>
+        <li>Pas de publicité, pas d’outil de statistiques, pas de traçage.</li>
+        <li>Pas de serveur dédié : ArpWise n’envoie aucune donnée à Qoats.</li>
+      </ul>
 
-    <h2>Ce qui reste sur l’ordinateur</h2>
-    <p>ArpWise enregistre, dans le dossier <code>ArpWise</code> du profil (<code>%APPDATA%\ArpWise</code> sous Windows, <code>~/.config/ArpWise</code> sous Linux) :</p>
-    <ul>
-      <li>les <strong>étiquettes</strong> données aux appareils ;</li>
-      <li>l’<strong>historique par sous-réseau IPv4</strong> : pour chaque appareil vu, son adresse, son nom, son fabricant, et les dates de première et dernière apparition ;</li>
-      <li>les <strong>réglages</strong> (thème, colonnes, zoom…) ;</li>
-      <li>la liste des <strong>fabricants</strong>, une fois téléchargée.</li>
-    </ul>
-    <p>Rien de tout cela n’est envoyé nulle part. Ce dossier peut être supprimé à tout moment.</p>
+      <h2>Ce qui reste sur l’ordinateur</h2>
+      <p>ArpWise enregistre, dans le dossier <code>ArpWise</code> du profil (<code>%APPDATA%\ArpWise</code> sous Windows, <code>~/.config/ArpWise</code> sous Linux) :</p>
+      <ul>
+        <li>les <strong>étiquettes</strong> données aux appareils ;</li>
+        <li>l’<strong>historique par sous-réseau IPv4</strong> : pour chaque appareil vu, son adresse, son nom, son fabricant, et les dates de première et dernière apparition ;</li>
+        <li>les <strong>réglages</strong> (thème, colonnes, zoom…) ;</li>
+        <li>la liste des <strong>fabricants</strong>, une fois téléchargée.</li>
+      </ul>
+      <p>Rien de tout cela n’est envoyé nulle part. Ce dossier peut être supprimé à tout moment.</p>
 
-    <h2>Les seules connexions d’ArpWise</h2>
-    <ul>
-      <li><strong>ipapi.co</strong> – au clic sur « Actualiser » dans l’onglet Réseau, ArpWise demande l’adresse IP publique et sa localisation approximative. Le service reçoit l’adresse IP utilisée pour cette requête et applique sa propre politique de confidentialité.</li>
-      <li><strong>standards-oui.ieee.org</strong> – au clic sur « Fabricants » ou via l’option en ligne de commande <code>--update-vendors</code>, ArpWise télécharge la liste publique des fabricants. Le serveur reçoit l’adresse IP utilisée pour cette requête.</li>
-      <li><strong>Le navigateur</strong> – au clic sur « Carte » (OpenStreetMap) ou sur « Ouvrir dans le navigateur », l’adresse s’ouvre dans le navigateur.</li>
-    </ul>
-    <p>La découverte ARP concerne le réseau local. La recherche des noms d’appareils utilise le service de résolution configuré sur le système.</p>
+      <h2>Les seules connexions d’ArpWise</h2>
+      <ul>
+        <li><strong>ipapi.co</strong> – au clic sur « Actualiser » dans l’onglet Réseau, ArpWise demande l’adresse IP publique et sa localisation approximative. Le service reçoit l’adresse IP utilisée pour cette requête et applique sa propre politique de confidentialité.</li>
+        <li><strong>standards-oui.ieee.org</strong> – au clic sur « Fabricants » ou via l’option en ligne de commande <code>--update-vendors</code>, ArpWise télécharge la liste publique des fabricants. Le serveur reçoit l’adresse IP utilisée pour cette requête.</li>
+        <li><strong>Le navigateur</strong> – au clic sur « Carte » (OpenStreetMap) ou sur « Ouvrir dans le navigateur », l’adresse s’ouvre dans le navigateur.</li>
+      </ul>
+      <p>La découverte ARP concerne le réseau local. La recherche des noms d’appareils utilise le service de résolution configuré sur le système.</p>
 
-    <h2>Ce site</h2>
-    <p>Ce site n’utilise ni cookie ni outil de statistiques. Il est hébergé par GitHub Pages, et les fichiers à télécharger sont fournis par GitHub : GitHub reçoit donc l’adresse IP des visiteurs, comme pour tout site qu’il héberge.</p>
+      <h2>Ce site</h2>
+      <div class="page-note">
+        <p>Ce site n’utilise ni cookie ni outil de statistiques. La page d’accueil interroge l’API de GitHub pour afficher la dernière version et les liens de téléchargement. Le site est hébergé par GitHub Pages, et les fichiers à télécharger sont fournis par GitHub : GitHub reçoit donc l’adresse IP des visiteurs, comme pour tout site qu’il héberge.</p>
+      </div>
 
-    <h2>Une question ?</h2>
-    <p>Écrire à <a href="mailto:support@axim.ch">support@axim.ch</a>.</p>
+      <h2>Une question ?</h2>
+      <p>Écrire à <a href="mailto:support@axim.ch">support@axim.ch</a>.</p>
+    </article>
   </div>
 </main>
 
-<footer>
-  <div class="wrap">
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="./">
+        <img src="assets/icon.png" width="30" height="30" alt="">
+        ArpWise
+      </a>
+      <p>ArpWise est fait par <strong>Qoats</strong>. Gratuit et open source, sous licence GPL-3.0.</p>
+      <img class="footer-logo" src="assets/qoats-wordmark.png" width="640" height="152" alt="Qoats" loading="lazy">
+    </div>
+    <div class="footer-col">
+      <h3>Produit</h3>
+      <a href="./#fonctions">Fonctions</a>
+      <a href="./#apercu">Aperçu</a>
+      <a href="./#telecharger">Télécharger</a>
+      <a href="./#questions">Questions fréquentes</a>
+    </div>
+    <div class="footer-col">
+      <h3>Ressources</h3>
+      <a href="https://github.com/Qoats/ArpWise">Code source</a>
+      <a href="https://github.com/Qoats/ArpWise/blob/main/LICENSE">Licence GPL-3.0</a>
+      <a href="https://github.com/Qoats/ArpWise/issues">Signaler un problème</a>
+      <a href="mailto:support@axim.ch">support@axim.ch</a>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">
+    <span>À utiliser uniquement sur un réseau personnel ou dont l’inspection est autorisée.</span>
     <a href="./">Accueil</a>
-    <a href="https://github.com/Qoats/ArpWise">Code source</a>
-    <a href="https://github.com/Qoats/ArpWise/blob/main/LICENSE">Licence GPL-3.0</a>
   </div>
 </footer>
 
