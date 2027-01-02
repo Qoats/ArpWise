@@ -16,11 +16,13 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
 
-use arpwise::settings::{load_settings, save_settings};
+use arpwise::settings::{Settings, load_settings, save_settings};
 
 use crate::state::{App, View};
 use crate::widgets::{muted, panel_frame};
-use crate::window::{SPLASH_MAX, SPLASH_MIN, center_window, resize_window_from_edges};
+use crate::window::{
+    SPLASH_HEIGHT, SPLASH_MAX, SPLASH_MIN, SPLASH_WIDTH, center_window, resize_window_from_edges,
+};
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -33,9 +35,9 @@ impl eframe::App for App {
             center_window(&ctx);
         }
 
-        // Loading screen: a small window the size of the logo, shown at least
-        // SPLASH_MIN seconds and until the first scan is done (SPLASH_MAX cap).
-        // Then the real window opens, centred on screen.
+        // Loading screen: a small borderless window, shown at least SPLASH_MIN
+        // seconds and until the first scan is done (SPLASH_MAX cap). Then the
+        // real window opens, centred on screen.
         if !self.splash_done {
             let t = self.splash_start.elapsed().as_secs_f32();
 
@@ -167,13 +169,22 @@ impl eframe::App for App {
         let map_view = self.view == View::Map;
         if map_view != self.settings.map_view {
             self.settings.map_view = map_view;
-            save_settings(&self.settings);
+            if !self.demo {
+                save_settings(&self.settings);
+            }
         }
     }
 }
 
 fn main() -> eframe::Result {
-    let settings = load_settings();
+    // Read the demo flag before loading settings: demo mode never touches the
+    // user's configuration folder.
+    let demo = std::env::var_os("ARPWISE_DEMO").is_some();
+    let settings = if demo {
+        Settings::default()
+    } else {
+        load_settings()
+    };
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("ArpWise")
         .with_decorations(false)
@@ -182,10 +193,11 @@ fn main() -> eframe::Result {
                 .expect("valid embedded icon"),
         );
     viewport = if settings.show_splash {
-        // Small borderless window the size of the logo; it grows afterwards.
+        // Splash: borderless loading window at the size laid out by
+        // `window::App::splash`; it grows into the main window afterwards.
         viewport
             .with_resizable(false)
-            .with_inner_size([450.0, 166.0])
+            .with_inner_size([SPLASH_WIDTH, SPLASH_HEIGHT])
     } else {
         viewport
             .with_inner_size([1280.0, 760.0])

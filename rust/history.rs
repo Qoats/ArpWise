@@ -69,8 +69,10 @@ fn record_scan_in(
         .open(dir.join(format!("{stem}.lock")))?;
     lock.lock()?;
 
-    let mut history = match read_history(&path)? {
-        Some(history) => history,
+    // A saved history file counts as known history even when it is empty:
+    // a first scan that found nothing must not hide the next new device.
+    let (mut history, has_history) = match read_history(&path)? {
+        Some(history) => (history, true),
         None => {
             let mut legacy = read_history(&config.join("history.json"))?.unwrap_or_default();
             legacy.retain(|_, entry| {
@@ -79,10 +81,11 @@ fn record_scan_in(
                     .parse::<Ipv4Addr>()
                     .is_ok_and(|ip| network.contains(ip))
             });
-            legacy
+            let has_legacy = !legacy.is_empty();
+            (legacy, has_legacy)
         }
     };
-    let first_run = history.is_empty();
+    let first_run = !has_history;
     let stamp = now();
     let mut new_macs = HashSet::new();
 
@@ -171,6 +174,18 @@ mod tests {
         assert_eq!(history.len(), 1);
         assert_eq!(history["02:00:00:00:00:01"].first_seen, "2026-01-01T12:00:00");
         assert_eq!(fs::read(path).unwrap(), original);
+    }
+
+    #[test]
+    fn flags_new_devices_after_an_empty_history_was_saved() {
+        let config = tempfile::tempdir().unwrap();
+        let home = parse_network("192.168.1.0/24").unwrap();
+        let (new, _) = record_scan_in(config.path(), home, &[]).unwrap();
+        assert!(new.is_empty());
+
+        let laptop = device(1, 2, "02:00:00:00:00:01");
+        let (new, _) = record_scan_in(config.path(), home, std::slice::from_ref(&laptop)).unwrap();
+        assert!(new.contains(&laptop.mac));
     }
 
     #[test]

@@ -9,7 +9,7 @@ body:
         ArpWise deliberately stays small, driver-free and works without
         administrator rights. Features that need a kernel driver, Npcap or raw
         sockets are out of scope, and scans are limited to private IPv4
-        networks of /16 or smaller.
+        networks of /20 or smaller.
   - type: textarea
     id: problem
     attributes:

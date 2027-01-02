@@ -51,7 +51,7 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: What did you do, and on what kind of network (single subnet, /16, Wi-Fi, VPN, several adapters…)?
+      description: What did you do, and on what kind of network (single subnet, /20, Wi-Fi, VPN, several adapters…)?
     validations:
       required: true
   - type: textarea

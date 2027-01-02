@@ -90,9 +90,13 @@ impl App {
                     normalize_mac(&device.mac),
                     self.label_edit.trim().to_string(),
                 );
-                self.status = match save_labels(&self.labels) {
-                    Ok(()) => "Étiquette enregistrée".into(),
-                    Err(error) => error,
+                self.status = if self.demo {
+                    "Étiquette enregistrée (démo)".into()
+                } else {
+                    match save_labels(&self.labels) {
+                        Ok(()) => "Étiquette enregistrée".into(),
+                        Err(error) => error,
+                    }
                 };
             }
         });
@@ -299,18 +303,20 @@ impl App {
                 config_dir().display().to_string()
             };
             ui.add(egui::Label::new(shown).selectable(true).wrap());
-            ui.label(
-                RichText::new(if has_vendor_database() {
-                    "Base des fabricants : installée"
-                } else {
-                    "Base des fabricants : absente (bouton « Fabricants »)"
-                })
-                .color(muted(ui))
-                .small(),
-            );
+            let vendor_status = if self.demo {
+                "Base des fabricants : absente (mode démo)"
+            } else if has_vendor_database() {
+                "Base des fabricants : installée"
+            } else {
+                "Base des fabricants : absente (bouton « Fabricants »)"
+            };
+            ui.label(RichText::new(vendor_status).color(muted(ui)).small());
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.button("Ouvrir le dossier").clicked() {
+                if ui
+                    .add_enabled(!self.demo, egui::Button::new("Ouvrir le dossier"))
+                    .clicked()
+                {
                     open_folder(&config_dir());
                 }
                 if ui.button("Réinitialiser").clicked() {

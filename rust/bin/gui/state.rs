@@ -22,7 +22,7 @@ use arpwise::{
 };
 
 use crate::theme::apply_style;
-use crate::window::load_logo;
+use crate::window::{load_app_icon, load_logo};
 
 /// One table row: a device seen now, or a known one that did not answer.
 #[derive(Clone)]
@@ -154,6 +154,7 @@ pub(crate) struct App {
     pub(crate) splash_centered: bool,
     pub(crate) splash_closing: u8,
     pub(crate) logo: egui::TextureHandle,
+    pub(crate) app_icon: egui::TextureHandle,
     pub(crate) splash_bg: Color32,
 
     pub(crate) scanning: bool,
@@ -169,9 +170,16 @@ pub(crate) struct App {
 
 impl App {
     pub(crate) fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let settings = load_settings();
+        // Demo mode must not touch the real configuration folder at all.
+        let demo = std::env::var_os("ARPWISE_DEMO").is_some();
+        let settings = if demo {
+            Settings::default()
+        } else {
+            load_settings()
+        };
         apply_style(&cc.egui_ctx, settings.dark_theme);
         let (logo, splash_bg) = load_logo(&cc.egui_ctx);
+        let app_icon = load_app_icon(&cc.egui_ctx);
         let (show_splash, scan_on_start, scale) = (
             settings.show_splash,
             settings.scan_on_start,
@@ -188,7 +196,7 @@ impl App {
             public_loading: false,
             rows: Vec::new(),
             new_macs: HashSet::new(),
-            labels: load_labels(),
+            labels: if demo { Labels::new() } else { load_labels() },
             selected_mac: None,
             label_edit: String::new(),
             search: String::new(),
@@ -208,12 +216,13 @@ impl App {
             host_dialog: None,
             show_shortcuts: false,
             show_about: false,
-            demo: std::env::var_os("ARPWISE_DEMO").is_some(),
+            demo,
             splash_start: Instant::now(),
             splash_done: !show_splash,
             splash_centered: false,
             splash_closing: 0,
             logo,
+            app_icon,
             splash_bg,
             sort: SortBy::Ip,
             sort_desc: false,
@@ -500,6 +509,10 @@ impl App {
     }
     /// Save the online devices; `ext` picks the format ("csv" or "json").
     pub(crate) fn export_as(&mut self, ext: Option<&str>) {
+        if self.demo {
+            self.status = "Export indisponible en mode démo.".into();
+            return;
+        }
         let devices = self.online_devices();
         if devices.is_empty() {
             self.status = "Aucun appareil à exporter.".into();

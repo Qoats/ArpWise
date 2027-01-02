@@ -107,7 +107,13 @@ impl App {
             Some(MenuAct::ExportJson) => self.export_as(Some("json")),
             Some(MenuAct::Quit) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Some(MenuAct::Rescan) => self.start_scan(ctx),
-            Some(MenuAct::UpdateVendors) => self.update_vendors_async(ctx),
+            Some(MenuAct::UpdateVendors) => {
+                if self.demo {
+                    self.status = "Mise à jour indisponible en mode démo.".into();
+                } else {
+                    self.update_vendors_async(ctx);
+                }
+            }
             Some(MenuAct::WolDialog) => self.wol_dialog = Some(String::new()),
             Some(MenuAct::HostTool) => {
                 self.host_dialog = Some(HostTool {
@@ -120,7 +126,13 @@ impl App {
             }
             Some(MenuAct::Shortcuts) => self.show_shortcuts = true,
             Some(MenuAct::About) => self.show_about = true,
-            Some(MenuAct::OpenData) => open_folder(&config_dir()),
+            Some(MenuAct::OpenData) => {
+                if self.demo {
+                    self.status = "Dossier indisponible en mode démo.".into();
+                } else {
+                    open_folder(&config_dir());
+                }
+            }
             Some(MenuAct::ResetSettings) => {
                 let before = self.settings.clone();
                 self.settings = Settings::default();
@@ -170,7 +182,7 @@ impl App {
             }
             let vendors = egui::Button::new("Fabricants").min_size(egui::vec2(80.0, 28.0));
             if ui
-                .add_enabled(!self.busy, vendors)
+                .add_enabled(!self.busy && !self.demo, vendors)
                 .on_hover_text("Télécharger la base IEEE des fabricants de cartes réseau")
                 .clicked()
             {
