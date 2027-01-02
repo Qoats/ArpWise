@@ -8,8 +8,10 @@ use arpwise::devicetype::DeviceType;
 use arpwise::labels::get_label;
 
 use crate::state::{Action, App, Filter, Row, SortBy, Tab, View};
-use crate::theme::{accent, good, warn};
-use crate::widgets::{card, latency_color, muted, type_color};
+use crate::theme::{accent, fg, good, inv, warn};
+use crate::widgets::{
+    card, latency_color, muted, pill, segmented_frame, type_color,
+};
 
 impl App {
     fn stats(&self, ui: &mut egui::Ui) {
@@ -25,20 +27,68 @@ impl App {
             )
         };
 
+        let gap = 10.0;
+        let width = ((ui.available_width() - 3.0 * gap) / 4.0).max(120.0);
         ui.horizontal(|ui| {
-            card(ui, "En ligne", &online.len().to_string(), good());
-            card(ui, "Nouveaux", &self.new_macs.len().to_string(), warn());
-            card(ui, "Hors ligne", &offline.to_string(), muted(ui));
-            card(ui, "Latence moyenne", &average, accent());
+            ui.spacing_mut().item_spacing.x = gap;
+            card(ui, width, "En ligne", &online.len().to_string(), good());
+            card(
+                ui,
+                width,
+                "Nouveaux",
+                &self.new_macs.len().to_string(),
+                warn(),
+            );
+            card(ui, width, "Hors ligne", &offline.to_string(), muted(ui));
+            card(ui, width, "Latence moyenne", &average, accent());
         });
     }
 
     pub(crate) fn table(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         self.stats(ui);
+        ui.add_space(14.0);
+
+        let visible = self.visible();
+        let count = if visible.len() == self.rows.len() {
+            format!(
+                "{} appareil{}",
+                visible.len(),
+                if visible.len() > 1 { "s" } else { "" }
+            )
+        } else {
+            format!("{} sur {} appareils", visible.len(), self.rows.len())
+        };
+
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Appareils").size(15.0).strong());
+            ui.add_space(2.0);
+            ui.label(RichText::new(count).color(muted(ui)).small());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                segmented_frame().show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    ui.with_layout(
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.selectable_value(&mut self.view, View::List, "Liste");
+                            ui.selectable_value(&mut self.view, View::Map, "Carte");
+                        },
+                    );
+                });
+                ui.add_space(4.0);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.search)
+                        .id(self.search_id)
+                        .hint_text("Rechercher IP, MAC, hôte…")
+                        .desired_width(210.0),
+                )
+                .on_hover_text("Ctrl+F");
+            });
+        });
         ui.add_space(8.0);
 
         let slow_label = format!("Lents (≥ {:.0} ms)", self.settings.slow_ms);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
             for (filter, text) in [
                 (Filter::All, "Tous"),
                 (Filter::New, "Nouveaux"),
@@ -64,30 +114,53 @@ impl App {
                         ui.selectable_value(&mut self.type_filter, Some(kind), kind.label());
                     }
                 });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.selectable_value(&mut self.view, View::Map, "Carte");
-                ui.selectable_value(&mut self.view, View::List, "Liste");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.search)
-                        .id(self.search_id)
-                        .hint_text("Rechercher IP, MAC, hôte…  (Ctrl+F)")
-                        .desired_width(240.0),
-                );
-            });
         });
-        ui.add_space(6.0);
+        ui.add_space(8.0);
 
-        let visible = self.visible();
         if visible.is_empty() {
-            ui.centered_and_justified(|ui| {
-                let text = if self.scanning {
-                    "Analyse du réseau en cours…"
+            ui.add_space(64.0);
+            ui.vertical_centered(|ui| {
+                if self.scanning {
+                    ui.label(RichText::new("Analyse du réseau en cours…").size(17.0));
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new("Les appareils apparaîtront au fur et à mesure.")
+                            .color(muted(ui)),
+                    );
                 } else if self.rows.is_empty() {
-                    "Aucun appareil détecté sur ce réseau."
+                    ui.label(
+                        RichText::new("Aucun appareil détecté")
+                            .size(19.0)
+                            .strong(),
+                    );
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new("Vérifiez le sous-réseau puis lancez une analyse.")
+                            .color(muted(ui)),
+                    );
+                    ui.add_space(14.0);
+                    let scan = egui::Button::new(
+                        RichText::new("Lancer une analyse").strong().color(inv()),
+                    )
+                    .fill(fg())
+                    .min_size(egui::vec2(180.0, 32.0));
+                    if ui.add(scan).clicked() {
+                        self.start_scan(ctx);
+                    }
                 } else {
-                    "Aucun appareil ne correspond au filtre."
-                };
-                ui.label(RichText::new(text).color(muted(ui)).size(14.0));
+                    ui.label(RichText::new("Aucun résultat").size(19.0).strong());
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new("Aucun appareil ne correspond aux filtres ou à la recherche.")
+                            .color(muted(ui)),
+                    );
+                    ui.add_space(14.0);
+                    if ui.button("Réinitialiser les filtres").clicked() {
+                        self.filter = Filter::All;
+                        self.type_filter = None;
+                        self.search.clear();
+                    }
+                }
             });
             return;
         }
@@ -102,7 +175,7 @@ impl App {
         let mut pending: Option<(Action, Device)> = None;
 
         let st = self.settings.clone();
-        let row_height = if st.compact { 24.0 } else { 32.0 };
+        let row_height = if st.compact { 25.0 } else { 34.0 };
         let slow = st.slow_ms;
 
         let mut cols: Vec<(SortBy, &str, Column)> =
@@ -148,7 +221,7 @@ impl App {
         }
 
         builder
-            .header(28.0, |mut header| {
+            .header(30.0, |mut header| {
                 for (column, title, _) in &cols {
                     header.col(|ui| {
                         let arrow = if self.sort == *column {
@@ -156,9 +229,10 @@ impl App {
                         } else {
                             ""
                         };
-                        let text = RichText::new(format!("{title}{arrow}"))
+                        let text = RichText::new(format!("{}{arrow}", title.to_uppercase()))
                             .strong()
-                            .color(muted(ui));
+                            .color(muted(ui))
+                            .size(10.5);
                         if ui
                             .add(egui::Label::new(text).sense(egui::Sense::click()))
                             .clicked()
@@ -186,7 +260,7 @@ impl App {
                     for (column, _, _) in &cols {
                         row.col(|ui| match *column {
                             SortBy::Ip => {
-                                ui.label(dim(ui, &device.ip.to_string()));
+                                ui.label(dim(ui, &device.ip.to_string()).monospace());
                             }
                             SortBy::Mac => {
                                 ui.label(dim(ui, &device.mac).monospace());
@@ -233,7 +307,7 @@ impl App {
                             }
                             SortBy::Status => {
                                 if self.is_new(device) {
-                                    ui.label(RichText::new("NOUVEAU").color(warn()).strong());
+                                    pill(ui, "NOUVEAU", warn());
                                 }
                             }
                         });

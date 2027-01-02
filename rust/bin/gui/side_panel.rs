@@ -9,16 +9,22 @@ use arpwise::vendors::has_vendor_database;
 
 use crate::state::{Action, App, Tab, View};
 use crate::theme::{bad, good};
-use crate::widgets::{field, muted, open_folder, pretty_time, sparkline};
+use crate::widgets::{
+    field, field_row, muted, open_folder, pill, pretty_time, section_card, segmented_frame,
+    sparkline,
+};
 
 impl App {
     pub(crate) fn side_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.tab, Tab::Device, "Appareil");
-            ui.selectable_value(&mut self.tab, Tab::Network, "Réseau");
-            ui.selectable_value(&mut self.tab, Tab::Settings, "Réglages");
+        segmented_frame().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                ui.selectable_value(&mut self.tab, Tab::Device, "Appareil");
+                ui.selectable_value(&mut self.tab, Tab::Network, "Réseau");
+                ui.selectable_value(&mut self.tab, Tab::Settings, "Réglages");
+            });
         });
-        ui.add_space(4.0);
+        ui.add_space(8.0);
 
         egui::ScrollArea::vertical().show(ui, |ui| match self.tab {
             Tab::Device => self.device_tab(ui, ctx),
@@ -29,63 +35,102 @@ impl App {
 
     fn device_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let Some(row) = self.selected().cloned() else {
-            ui.label(RichText::new("Aucun appareil sélectionné.").color(muted(ui)));
+            ui.add_space(28.0);
+            ui.vertical_centered(|ui| {
+                ui.label(
+                    RichText::new("Aucun appareil sélectionné")
+                        .size(16.0)
+                        .strong(),
+                );
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(
+                        "Sélectionnez un appareil dans la liste ou la carte pour afficher ses détails.",
+                    )
+                    .color(muted(ui))
+                    .size(12.5),
+                );
+            });
             return;
         };
         let device = row.device.clone();
+        let title = if device.hostname.is_empty() {
+            device.ip.to_string()
+        } else {
+            device.hostname.clone()
+        };
 
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Appareil").size(14.0).strong());
-            let (text, color) = if row.online {
-                ("en ligne", good())
-            } else {
-                ("hors ligne", bad())
-            };
-            ui.label(RichText::new(format!("● {text}")).color(color));
+            ui.vertical(|ui| {
+                ui.label(RichText::new(&title).size(18.0).strong());
+                ui.add_space(1.0);
+                ui.label(
+                    RichText::new(format!("{}  ·  {}", device.ip, device.mac))
+                        .color(muted(ui))
+                        .monospace()
+                        .size(11.5),
+                );
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if row.online {
+                    pill(ui, "● en ligne", good());
+                } else {
+                    pill(ui, "● hors ligne", bad());
+                }
+            });
         });
-        ui.add_space(6.0);
-        field(ui, "Adresse IP", &device.ip.to_string());
-        field(ui, "Adresse MAC", &device.mac);
-        field(ui, "Type", row.kind.label());
-        field(
-            ui,
-            "Fabricant",
-            if device.vendor.is_empty() {
-                "Inconnu"
-            } else {
-                &device.vendor
-            },
-        );
-        field(
-            ui,
-            "Nom d’hôte",
-            if device.hostname.is_empty() {
-                "Inconnu"
-            } else {
-                &device.hostname
-            },
-        );
-        if row.online {
-            field(
-                ui,
-                "Latence",
-                &device
-                    .latency_ms
-                    .map_or("—".into(), |ms| format!("{ms:.0} ms")),
-            );
-        }
+        ui.add_space(12.0);
+
+        let vendor = if device.vendor.is_empty() {
+            "Inconnu"
+        } else {
+            device.vendor.as_str()
+        };
+        let host = if device.hostname.is_empty() {
+            "Inconnu"
+        } else {
+            device.hostname.as_str()
+        };
+        let latency = device
+            .latency_ms
+            .map_or("—".into(), |ms| format!("{ms:.0} ms"));
+
+        egui::Grid::new("device_fields")
+            .num_columns(2)
+            .spacing([14.0, 8.0])
+            .show(ui, |ui| {
+                field_row(ui, "Adresse IP", &device.ip.to_string());
+                field_row(ui, "Adresse MAC", &device.mac);
+                field_row(ui, "Type", row.kind.label());
+                field_row(ui, "Fabricant", vendor);
+                field_row(ui, "Nom d’hôte", host);
+                if row.online {
+                    field_row(ui, "Latence", &latency);
+                }
+                field_row(ui, "Premier passage", &pretty_time(&row.first_seen));
+                field_row(ui, "Dernier passage", &pretty_time(&row.last_seen));
+            });
+
         if let Some(series) = self.latency_history.get(&device.mac) {
             if series.len() >= 2 {
+                ui.add_space(10.0);
                 sparkline(ui, series);
             }
         }
-        field(ui, "Premier passage", &pretty_time(&row.first_seen));
-        field(ui, "Dernier passage", &pretty_time(&row.last_seen));
 
-        ui.label(RichText::new("Étiquette").color(muted(ui)).small());
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new("Étiquette")
+                .color(muted(ui))
+                .size(10.5),
+        );
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.label_edit).desired_width(170.0));
-            if ui.button("Enregistrer").clicked() {
+            let edit_width = (ui.available_width() - 100.0).max(120.0);
+            ui.add(egui::TextEdit::singleline(&mut self.label_edit).desired_width(edit_width));
+            if ui
+                .add(egui::Button::new("Enregistrer").min_size(egui::vec2(88.0, 30.0)))
+                .clicked()
+            {
                 self.labels.insert(
                     normalize_mac(&device.mac),
                     self.label_edit.trim().to_string(),
@@ -101,30 +146,43 @@ impl App {
             }
         });
 
-        ui.add_space(10.0);
-        ui.label(RichText::new("Actions").color(muted(ui)).small());
-        let width = ui.available_width();
+        ui.add_space(14.0);
+        ui.label(RichText::new("Actions").color(muted(ui)).size(10.5));
+        ui.add_space(2.0);
+        let action_width = ((ui.available_width() - 8.0) / 2.0).max(100.0);
         let entries = [
             (Action::Ping, "Ping", !self.busy),
             (Action::Traceroute, "Traceroute", !self.busy),
             (Action::Ports, "Scanner les ports…", !self.busy),
-            (Action::Browser, "Ouvrir dans le navigateur", true),
-            (Action::Wake, "Réveiller (Wake-on-LAN)", true),
+            (Action::Browser, "Navigateur", true),
+            (Action::Wake, "Wake-on-LAN", true),
             (Action::CopyIp, "Copier l’IP", true),
             (Action::CopyMac, "Copier la MAC", true),
         ];
-        for (action, text, enabled) in entries {
-            let button = egui::Button::new(text).min_size(egui::vec2(width, 30.0));
-            if ui.add_enabled(enabled, button).clicked() {
-                self.do_action(ctx, action, &device);
-            }
+        let mut chosen: Option<Action> = None;
+        egui::Grid::new("device_actions")
+            .num_columns(2)
+            .spacing([8.0, 8.0])
+            .show(ui, |ui| {
+                for (index, (action, text, enabled)) in entries.into_iter().enumerate() {
+                    let button =
+                        egui::Button::new(text).min_size(egui::vec2(action_width, 32.0));
+                    if ui.add_enabled(enabled, button).clicked() {
+                        chosen = Some(action);
+                    }
+                    if index % 2 == 1 {
+                        ui.end_row();
+                    }
+                }
+                ui.end_row();
+            });
+        if let Some(action) = chosen {
+            self.do_action(ctx, action, &device);
         }
     }
 
     fn network_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.label(RichText::new("Réseau local").size(14.0).strong());
-        ui.add_space(6.0);
-        match &self.local {
+        section_card(ui, "Réseau local", |ui| match &self.local {
             Some(local) => {
                 field(ui, "Interface", &local.interface);
                 field(ui, "IP locale", &local.ip.to_string());
@@ -134,12 +192,10 @@ impl App {
             None => {
                 ui.label(RichText::new("Aucun réseau local détecté.").color(muted(ui)));
             }
-        }
+        });
 
-        ui.add_space(8.0);
-        ui.label(RichText::new("Connexion Internet").size(14.0).strong());
-        ui.add_space(6.0);
-        match &self.public {
+        ui.add_space(10.0);
+        section_card(ui, "Connexion Internet", |ui| match &self.public {
             None if self.public_loading => {
                 ui.label(RichText::new("Chargement…").color(muted(ui)));
             }
@@ -164,13 +220,14 @@ impl App {
                 field(ui, "ASN", &info.asn);
                 field(ui, "Fuseau horaire", &info.timezone);
             }
-        }
+        });
 
+        ui.add_space(4.0);
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(
                     !self.public_loading && !self.demo,
-                    egui::Button::new("Actualiser"),
+                    egui::Button::new("Actualiser").min_size(egui::vec2(88.0, 30.0)),
                 )
                 .clicked()
             {
@@ -181,7 +238,10 @@ impl App {
                 _ => None,
             };
             if ui
-                .add_enabled(map_url.is_some(), egui::Button::new("Carte"))
+                .add_enabled(
+                    map_url.is_some(),
+                    egui::Button::new("Carte").min_size(egui::vec2(72.0, 30.0)),
+                )
                 .clicked()
             {
                 if let Some(url) = map_url {
@@ -198,18 +258,19 @@ impl App {
     }
 
     fn settings_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.label(RichText::new("Réglages").size(15.0).strong());
-        ui.add_space(6.0);
-
         let before = self.settings.clone();
+        ui.add_space(2.0);
 
         egui::CollapsingHeader::new("Apparence")
             .default_open(true)
             .show(ui, |ui| {
                 ui.label(RichText::new("Thème").color(muted(ui)).small());
-                ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.settings.dark_theme, true, "Sombre");
-                    ui.selectable_value(&mut self.settings.dark_theme, false, "Clair");
+                segmented_frame().show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        ui.selectable_value(&mut self.settings.dark_theme, true, "Sombre");
+                        ui.selectable_value(&mut self.settings.dark_theme, false, "Clair");
+                    });
                 });
                 ui.add_space(6.0);
 

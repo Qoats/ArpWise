@@ -5,7 +5,7 @@ use eframe::egui::{self, Color32, RichText};
 use arpwise::labels::get_label;
 
 use crate::state::{App, Tab};
-use crate::theme::{accent, bad, good, inv, is_dark, warn};
+use crate::theme::{accent, bad, border_soft, good, inv, is_dark, surface, warn};
 use crate::widgets::{latency_color, muted};
 
 impl App {
@@ -16,12 +16,12 @@ impl App {
         let rect = response.rect;
         let center = rect.center();
         let radius = (rect.size().min_elem() * 0.5 - 40.0).max(80.0);
-        let line = Color32::from_gray(if is_dark() { 0x40 } else { 0xB8 });
+        let line = Color32::from_gray(if is_dark() { 0x2c } else { 0xd2 });
         let text_color = ui.visuals().text_color();
         let weak = muted(ui);
         let slow = self.settings.slow_ms;
 
-        for fraction in [0.35, 0.65, 1.0] {
+        for fraction in [0.32, 0.56, 0.8, 1.0] {
             painter.circle_stroke(center, radius * fraction, egui::Stroke::new(1.0, line));
         }
 
@@ -75,7 +75,14 @@ impl App {
 
         // Hub.
         let hub_row = hub.map(|i| &self.rows[i]);
-        painter.circle_filled(center, 22.0, accent());
+        let hub_selected = hub_row.is_some_and(|row| {
+            self.selected_mac.as_deref() == Some(row.device.mac.as_str())
+        });
+        if hub_selected || hovered == hub {
+            painter.circle_stroke(center, 30.0, egui::Stroke::new(2.0, accent()));
+        }
+        painter.circle_filled(center, 28.0, surface());
+        painter.circle_filled(center, 23.0, accent());
         painter.text(
             center,
             egui::Align2::CENTER_CENTER,
@@ -83,15 +90,28 @@ impl App {
             egui::FontId::proportional(12.0),
             inv(),
         );
+        let hub_ip = hub_row.map_or("Réseau".to_string(), |r| r.device.ip.to_string());
+        let hub_label_w = hub_ip.chars().count() as f32 * 6.0 + 12.0;
+        let hub_label = egui::Rect::from_center_size(
+            center + egui::vec2(0.0, 39.0),
+            egui::vec2(hub_label_w, 18.0),
+        );
+        painter.rect_filled(hub_label, 7.0, surface());
+        painter.rect_stroke(
+            hub_label,
+            7.0,
+            egui::Stroke::new(1.0, border_soft()),
+            egui::StrokeKind::Inside,
+        );
         painter.text(
-            center + egui::vec2(0.0, 34.0),
+            center + egui::vec2(0.0, 39.0),
             egui::Align2::CENTER_CENTER,
-            hub_row.map_or("Réseau".to_string(), |r| r.device.ip.to_string()),
+            hub_ip,
             egui::FontId::proportional(11.0),
             weak,
         );
         if let (Some(pos), Some(i)) = (pointer, hub) {
-            if pos.distance(center) < 22.0 {
+            if pos.distance(center) < 23.0 {
                 hovered = Some(i);
             }
         }
@@ -102,16 +122,17 @@ impl App {
             let color = if row.online {
                 latency_color(row.device.latency_ms, slow)
             } else {
-                Color32::from_gray(0x6a)
+                Color32::from_gray(if is_dark() { 0x5a } else { 0x9c })
             };
 
-            if pointer.is_some_and(|p| p.distance(node.pos) < 17.0) {
+            if pointer.is_some_and(|p| p.distance(node.pos) < 18.0) {
                 hovered = Some(node.index);
             }
             if selected || hovered == Some(node.index) {
-                painter.circle_stroke(node.pos, 20.0, egui::Stroke::new(2.0, accent()));
+                painter.circle_stroke(node.pos, 21.0, egui::Stroke::new(2.0, accent()));
             }
-            painter.circle_filled(node.pos, 15.0, color);
+            painter.circle_filled(node.pos, 18.0, surface());
+            painter.circle_filled(node.pos, 15.5, color);
             painter.text(
                 node.pos,
                 egui::Align2::CENTER_CENTER,
@@ -119,7 +140,11 @@ impl App {
                 egui::FontId::proportional(9.0),
                 inv(),
             );
+        }
 
+        // Labels are drawn after all nodes so their chips sit above the links.
+        for node in &nodes {
+            let row = &self.rows[node.index];
             let label = get_label(&self.labels, &row.device.mac);
             let name = if !label.is_empty() {
                 label.to_string()
@@ -128,8 +153,21 @@ impl App {
             } else {
                 row.device.ip.to_string()
             };
+            let label_pos = node.pos + egui::vec2(0.0, 28.0);
+            let label_w = name.chars().count() as f32 * 5.9 + 12.0;
+            let label_rect = egui::Rect::from_center_size(
+                label_pos,
+                egui::vec2(label_w, 17.0),
+            );
+            painter.rect_filled(label_rect, 7.0, surface());
+            painter.rect_stroke(
+                label_rect,
+                7.0,
+                egui::Stroke::new(1.0, border_soft()),
+                egui::StrokeKind::Inside,
+            );
             painter.text(
-                node.pos + egui::vec2(0.0, 26.0),
+                label_pos,
                 egui::Align2::CENTER_CENTER,
                 name,
                 egui::FontId::proportional(11.0),
@@ -162,21 +200,32 @@ impl App {
             }
         }
 
-        // Legend.
+        // Legend in a compact floating card.
         let legend = [
             (good(), format!("< {:.0} ms", slow * 0.4)),
             (warn(), format!("< {:.0} ms", slow * 1.6)),
             (bad(), format!("≥ {:.0} ms", slow * 1.6)),
-            (Color32::from_gray(0x6a), "hors ligne".to_string()),
+            (Color32::from_gray(if is_dark() { 0x5a } else { 0x9c }), "hors ligne".to_string()),
         ];
+        let legend_rect = egui::Rect::from_min_size(
+            egui::pos2(rect.left() + 10.0, rect.bottom() - 88.0),
+            egui::vec2(126.0, 78.0),
+        );
+        painter.rect_filled(legend_rect, 10.0, surface());
+        painter.rect_stroke(
+            legend_rect,
+            10.0,
+            egui::Stroke::new(1.0, border_soft()),
+            egui::StrokeKind::Inside,
+        );
         for (n, (color, text)) in legend.iter().enumerate() {
-            let y = rect.bottom() - 14.0 - 16.0 * (legend.len() - 1 - n) as f32;
-            painter.circle_filled(egui::pos2(rect.left() + 14.0, y), 5.0, *color);
+            let y = legend_rect.top() + 14.0 + 15.5 * n as f32;
+            painter.circle_filled(egui::pos2(legend_rect.left() + 14.0, y), 4.0, *color);
             painter.text(
-                egui::pos2(rect.left() + 26.0, y),
+                egui::pos2(legend_rect.left() + 25.0, y),
                 egui::Align2::LEFT_CENTER,
                 text.as_str(),
-                egui::FontId::proportional(11.0),
+                egui::FontId::proportional(10.5),
                 weak,
             );
         }
