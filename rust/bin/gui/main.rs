@@ -109,7 +109,7 @@ impl eframe::App for App {
             .frame(
                 egui::Frame::new()
                     .fill(bg)
-                    .inner_margin(egui::Margin::symmetric(10, 4)),
+                    .inner_margin(egui::Margin::symmetric(12, 5)),
             )
             .show(ui, |ui| self.menu_bar(ui, &ctx));
 
@@ -117,7 +117,7 @@ impl eframe::App for App {
             .frame(
                 egui::Frame::new()
                     .fill(bg)
-                    .inner_margin(egui::Margin::symmetric(14, 8)),
+                    .inner_margin(egui::Margin::symmetric(16, 10)),
             )
             .show(ui, |ui| self.top_bar(ui, &ctx));
 
@@ -125,10 +125,23 @@ impl eframe::App for App {
             .frame(
                 egui::Frame::new()
                     .fill(bg)
-                    .inner_margin(egui::Margin::symmetric(16, 6)),
+                    .inner_margin(egui::Margin::symmetric(18, 7)),
             )
             .show(ui, |ui| {
-                ui.label(RichText::new(&self.status).color(muted(ui)).small());
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&self.status).color(muted(ui)).small());
+                    if ui.available_width() > 300.0 {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(
+                                RichText::new(
+                                    "F5 Rescanner  ·  Ctrl+F Rechercher  ·  Ctrl+E Exporter",
+                                )
+                                .color(muted(ui))
+                                .small(),
+                            );
+                        });
+                    }
+                });
             });
 
         egui::Panel::right("inspector")
@@ -136,9 +149,9 @@ impl eframe::App for App {
             .resizable(false)
             .frame(egui::Frame::new().fill(bg).inner_margin(egui::Margin {
                 left: 0,
-                right: 12,
-                top: 4,
-                bottom: 4,
+                right: 14,
+                top: 6,
+                bottom: 6,
             }))
             .show(ui, |ui| {
                 panel_frame(ui).show(ui, |ui| {
@@ -149,10 +162,10 @@ impl eframe::App for App {
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(bg).inner_margin(egui::Margin {
-                left: 12,
-                right: 12,
-                top: 4,
-                bottom: 4,
+                left: 14,
+                right: 14,
+                top: 6,
+                bottom: 6,
             }))
             .show(ui, |ui| {
                 panel_frame(ui).show(ui, |ui| {

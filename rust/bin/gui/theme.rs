@@ -34,6 +34,51 @@ pub(crate) fn accent() -> Color32 {
     fg()
 }
 
+/// Panel surface, slightly lifted from the page background.
+pub(crate) fn surface() -> Color32 {
+    if is_dark() {
+        Color32::from_rgb(0x10, 0x10, 0x10)
+    } else {
+        Color32::WHITE
+    }
+}
+
+/// Card background used inside panels.
+pub(crate) fn card_bg() -> Color32 {
+    if is_dark() {
+        Color32::from_rgb(0x16, 0x16, 0x16)
+    } else {
+        Color32::from_rgb(0xf5, 0xf5, 0xf2)
+    }
+}
+
+/// Field and segmented-control background.
+pub(crate) fn field_bg() -> Color32 {
+    if is_dark() {
+        Color32::from_rgb(0x1b, 0x1b, 0x1b)
+    } else {
+        Color32::from_rgb(0xef, 0xef, 0xec)
+    }
+}
+
+/// Subtle outline for panels, cards and inputs.
+pub(crate) fn border() -> Color32 {
+    if is_dark() {
+        Color32::from_white_alpha(18)
+    } else {
+        Color32::from_black_alpha(22)
+    }
+}
+
+/// Fainter outline for dividers and nested elements.
+pub(crate) fn border_soft() -> Color32 {
+    if is_dark() {
+        Color32::from_white_alpha(11)
+    } else {
+        Color32::from_black_alpha(13)
+    }
+}
+
 /// Strong, medium and faint greys used where colour used to carry meaning.
 pub(crate) fn good() -> Color32 {
     Color32::from_gray(if is_dark() { 0xF2 } else { 0x0D })
@@ -47,34 +92,36 @@ pub(crate) fn bad() -> Color32 {
     Color32::from_gray(if is_dark() { 0x6B } else { 0x99 })
 }
 
-/// Pure black and white, no outlines, no shadows.
+/// Monochrome palette with subtle outlines and a soft card hierarchy.
 pub(crate) fn apply_style(ctx: &egui::Context, dark: bool) {
     DARK.store(dark, Ordering::Relaxed);
-    let grey = Color32::from_gray;
 
-    // (page, popup/window, field, hover, pressed, striped row, selection, text)
-    let (page, popup, field, hover, pressed, striped, selection, text) = if dark {
+    // (page, popup/window, field, hover, pressed, striped row, selection)
+    let (page, popup, field, hover, pressed, striped, selection) = if dark {
         (
-            Color32::BLACK,
-            grey(0x18),
-            grey(0x1C),
-            grey(0x2B),
-            grey(0x3A),
-            grey(0x12),
-            grey(0x3A),
-            Color32::WHITE,
+            Color32::from_rgb(0x07, 0x07, 0x07),
+            Color32::from_rgb(0x16, 0x16, 0x16),
+            field_bg(),
+            Color32::from_rgb(0x28, 0x28, 0x28),
+            Color32::from_rgb(0x34, 0x34, 0x34),
+            Color32::from_rgb(0x15, 0x15, 0x15),
+            Color32::from_rgb(0x2a, 0x2a, 0x2a),
         )
     } else {
         (
+            Color32::from_rgb(0xf4, 0xf4, 0xf1),
             Color32::WHITE,
-            grey(0xF6),
-            grey(0xE4),
-            grey(0xD6),
-            grey(0xC8),
-            grey(0xF7),
-            grey(0xC8),
-            Color32::BLACK,
+            field_bg(),
+            Color32::from_rgb(0xe7, 0xe7, 0xe3),
+            Color32::from_rgb(0xd9, 0xd9, 0xd4),
+            Color32::from_rgb(0xf7, 0xf7, 0xf5),
+            Color32::from_rgb(0xde, 0xde, 0xd8),
         )
+    };
+    let text = if dark {
+        Color32::from_rgb(0xf4, 0xf4, 0xf2)
+    } else {
+        Color32::from_rgb(0x12, 0x12, 0x12)
     };
 
     let mut visuals = if dark {
@@ -82,6 +129,7 @@ pub(crate) fn apply_style(ctx: &egui::Context, dark: bool) {
     } else {
         egui::Visuals::light()
     };
+    visuals.override_text_color = Some(text);
     visuals.panel_fill = page;
     visuals.window_fill = popup;
     visuals.extreme_bg_color = field;
@@ -92,6 +140,8 @@ pub(crate) fn apply_style(ctx: &egui::Context, dark: bool) {
 
     visuals.widgets.noninteractive.bg_fill = page;
     visuals.widgets.noninteractive.weak_bg_fill = page;
+    visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, text);
+    visuals.widgets.noninteractive.bg_stroke = egui::Stroke::NONE;
     visuals.widgets.inactive.bg_fill = field;
     visuals.widgets.inactive.weak_bg_fill = field;
     visuals.widgets.hovered.bg_fill = hover;
@@ -102,22 +152,20 @@ pub(crate) fn apply_style(ctx: &egui::Context, dark: bool) {
     visuals.widgets.active.weak_bg_fill = pressed;
 
     for widget in [
-        &mut visuals.widgets.noninteractive,
         &mut visuals.widgets.inactive,
         &mut visuals.widgets.hovered,
         &mut visuals.widgets.active,
         &mut visuals.widgets.open,
     ] {
-        widget.corner_radius = egui::CornerRadius::same(8);
-        // No outlines anywhere: this also removes the lines between panels.
-        widget.bg_stroke = egui::Stroke::NONE;
+        widget.corner_radius = egui::CornerRadius::same(9);
+        widget.bg_stroke = egui::Stroke::new(1.0, border());
         widget.fg_stroke = egui::Stroke::new(1.0, text);
         widget.expansion = 0.0;
     }
-    visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, text);
+    visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(9);
 
-    visuals.window_corner_radius = egui::CornerRadius::same(14);
-    visuals.menu_corner_radius = egui::CornerRadius::same(10);
+    visuals.window_corner_radius = egui::CornerRadius::same(16);
+    visuals.menu_corner_radius = egui::CornerRadius::same(12);
 
     // No shadows under menus, popups and windows, and no outline either.
     visuals.window_shadow = egui::Shadow::NONE;
@@ -127,9 +175,9 @@ pub(crate) fn apply_style(ctx: &egui::Context, dark: bool) {
     ctx.set_visuals(visuals);
 
     ctx.all_styles_mut(|style| {
-        style.spacing.item_spacing = egui::vec2(8.0, 7.0);
-        style.spacing.button_padding = egui::vec2(12.0, 6.0);
-        style.spacing.interact_size.y = 30.0;
-        style.spacing.window_margin = egui::Margin::same(16);
+        style.spacing.item_spacing = egui::vec2(9.0, 8.0);
+        style.spacing.button_padding = egui::vec2(13.0, 6.0);
+        style.spacing.interact_size.y = 32.0;
+        style.spacing.window_margin = egui::Margin::same(18);
     });
 }

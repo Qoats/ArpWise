@@ -20,6 +20,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   an indeterminate progress bar and the current Qoats wordmark. The About
   dialog shows the current Qoats wordmark on the dark brand background instead
   of the old illustrated logo.
+- GUI: refreshed the main window with a softer monochrome palette, outlined
+  surfaces, full-width metric cards, a responsive list header, compact device
+  details with grouped actions, clearer empty states and label chips on the
+  network map.
 - Documentation: `cargo install arpwise` and the Scoop bucket are now
   documented in the README and on the website.
 - Website: redesigned home and privacy pages with a shared layout, SVG icons,

@@ -145,9 +145,14 @@ impl App {
 
     pub(crate) fn top_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal(|ui| {
-            ui.add_space(6.0);
+            ui.add_space(2.0);
+            ui.add(egui::Image::new(egui::load::SizedTexture::new(
+                self.app_icon.id(),
+                egui::vec2(24.0, 24.0),
+            )));
+            ui.add_space(2.0);
             ui.label(RichText::new("ArpWise").size(18.0).strong());
-            ui.add_space(16.0);
+            ui.add_space(10.0);
             ui.label(RichText::new("Réseau").color(muted(ui)));
             let automatic = self.local.as_ref().map_or_else(
                 || "Détection automatique".to_string(),
@@ -156,7 +161,7 @@ impl App {
             ui.add(
                 egui::TextEdit::singleline(&mut self.network_input)
                     .hint_text(automatic)
-                    .desired_width(220.0),
+                    .desired_width(200.0),
             )
             .on_hover_text("Laissez le champ vide pour détecter le réseau automatiquement.");
 
@@ -170,17 +175,20 @@ impl App {
                 .color(inv()),
             )
             .fill(fg())
-            .min_size(egui::vec2(96.0, 28.0));
+            .min_size(egui::vec2(98.0, 30.0));
             if ui.add_enabled(!self.scanning, scan).clicked() {
                 self.start_scan(ctx);
             }
             if ui
-                .add(egui::Button::new("Exporter…").min_size(egui::vec2(80.0, 28.0)))
+                .add(
+                    egui::Button::new("Exporter…")
+                        .min_size(egui::vec2(86.0, 30.0)),
+                )
                 .clicked()
             {
                 self.export();
             }
-            let vendors = egui::Button::new("Fabricants").min_size(egui::vec2(80.0, 28.0));
+            let vendors = egui::Button::new("Fabricants").min_size(egui::vec2(88.0, 30.0));
             if ui
                 .add_enabled(!self.busy && !self.demo, vendors)
                 .on_hover_text("Télécharger la base IEEE des fabricants de cartes réseau")
@@ -197,12 +205,13 @@ impl App {
         });
 
         if self.scanning {
+            ui.add_space(4.0);
             let total = self.total.load(Ordering::Relaxed).max(1);
             let done = self.done.load(Ordering::Relaxed);
             ui.add(
                 egui::ProgressBar::new(done as f32 / total as f32)
                     .text(format!("{done}/{total}"))
-                    .desired_height(14.0),
+                    .desired_height(10.0),
             );
         }
     }
