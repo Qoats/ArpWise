@@ -47,8 +47,8 @@ impl App {
             let distance = match (row.online, row.device.latency_ms) {
                 (false, _) => 1.0,
                 (true, None) => 0.85,
-                (true, Some(ms)) if ms < slow * 0.4 => 0.38,
-                (true, Some(ms)) if ms < slow * 1.6 => 0.68,
+                (true, Some(ms)) if ms < slow * 0.4 => 0.48,
+                (true, Some(ms)) if ms < slow * 1.6 => 0.74,
                 (true, Some(_)) => 0.95,
             };
             let angle = std::f32::consts::TAU * n as f32 / count - std::f32::consts::FRAC_PI_2;
@@ -92,24 +92,6 @@ impl App {
         );
         let hub_ip = hub_row.map_or("Réseau".to_string(), |r| r.device.ip.to_string());
         let hub_label_w = hub_ip.chars().count() as f32 * 6.0 + 12.0;
-        let hub_label = egui::Rect::from_center_size(
-            center + egui::vec2(0.0, 39.0),
-            egui::vec2(hub_label_w, 18.0),
-        );
-        painter.rect_filled(hub_label, 7.0, surface());
-        painter.rect_stroke(
-            hub_label,
-            7.0,
-            egui::Stroke::new(1.0, border_soft()),
-            egui::StrokeKind::Inside,
-        );
-        painter.text(
-            center + egui::vec2(0.0, 39.0),
-            egui::Align2::CENTER_CENTER,
-            hub_ip,
-            egui::FontId::proportional(11.0),
-            weak,
-        );
         if let (Some(pos), Some(i)) = (pointer, hub) {
             if pos.distance(center) < 23.0 {
                 hovered = Some(i);
@@ -174,6 +156,27 @@ impl App {
                 if row.online { text_color } else { weak },
             );
         }
+
+        // The gateway address stays on top so it remains readable when the
+        // inner ring is crowded.
+        let hub_label = egui::Rect::from_center_size(
+            center + egui::vec2(0.0, 39.0),
+            egui::vec2(hub_label_w, 18.0),
+        );
+        painter.rect_filled(hub_label, 7.0, surface());
+        painter.rect_stroke(
+            hub_label,
+            7.0,
+            egui::Stroke::new(1.0, border_soft()),
+            egui::StrokeKind::Inside,
+        );
+        painter.text(
+            center + egui::vec2(0.0, 39.0),
+            egui::Align2::CENTER_CENTER,
+            hub_ip,
+            egui::FontId::proportional(11.0),
+            weak,
+        );
 
         if let Some(index) = hovered {
             let row = &self.rows[index];
