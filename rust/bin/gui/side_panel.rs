@@ -79,7 +79,7 @@ impl App {
                 }
             });
         });
-        ui.add_space(12.0);
+        ui.add_space(10.0);
 
         let vendor = if device.vendor.is_empty() {
             "Inconnu"
@@ -97,7 +97,7 @@ impl App {
 
         egui::Grid::new("device_fields")
             .num_columns(2)
-            .spacing([14.0, 8.0])
+            .spacing([12.0, 5.0])
             .show(ui, |ui| {
                 field_row(ui, "Adresse IP", &device.ip.to_string());
                 field_row(ui, "Adresse MAC", &device.mac);
@@ -113,12 +113,12 @@ impl App {
 
         if let Some(series) = self.latency_history.get(&device.mac) {
             if series.len() >= 2 {
-                ui.add_space(10.0);
+                ui.add_space(8.0);
                 sparkline(ui, series);
             }
         }
 
-        ui.add_space(4.0);
+        ui.add_space(2.0);
         ui.label(
             RichText::new("Étiquette")
                 .color(muted(ui))
@@ -146,7 +146,7 @@ impl App {
             }
         });
 
-        ui.add_space(14.0);
+        ui.add_space(10.0);
         ui.label(RichText::new("Actions").color(muted(ui)).size(10.5));
         ui.add_space(2.0);
         let action_width = ((ui.available_width() - 8.0) / 2.0).max(100.0);
@@ -162,11 +162,11 @@ impl App {
         let mut chosen: Option<Action> = None;
         egui::Grid::new("device_actions")
             .num_columns(2)
-            .spacing([8.0, 8.0])
+            .spacing([8.0, 6.0])
             .show(ui, |ui| {
                 for (index, (action, text, enabled)) in entries.into_iter().enumerate() {
                     let button =
-                        egui::Button::new(text).min_size(egui::vec2(action_width, 32.0));
+                        egui::Button::new(text).min_size(egui::vec2(action_width, 30.0));
                     if ui.add_enabled(enabled, button).clicked() {
                         chosen = Some(action);
                     }

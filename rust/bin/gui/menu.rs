@@ -146,11 +146,6 @@ impl App {
     pub(crate) fn top_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal(|ui| {
             ui.add_space(2.0);
-            ui.add(egui::Image::new(egui::load::SizedTexture::new(
-                self.app_icon.id(),
-                egui::vec2(24.0, 24.0),
-            )));
-            ui.add_space(2.0);
             ui.label(RichText::new("ArpWise").size(18.0).strong());
             ui.add_space(10.0);
             ui.label(RichText::new("Réseau").color(muted(ui)));
