@@ -408,30 +408,6 @@ p {
 }
 
 /* ---- shared section pieces -------------------------------------------- */
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 18px;
-  padding: 6px 13px 6px 11px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 550;
-  letter-spacing: 0.01em;
-  line-height: 1.4;
-}
-
-.eyebrow-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--text);
-  box-shadow: 0 0 0 4px var(--glow);
-}
-
 .section {
   position: relative;
   padding: 96px 0;
@@ -447,10 +423,6 @@ p {
   max-width: 720px;
   margin: 0 auto 52px;
   text-align: center;
-}
-
-.section-head .eyebrow {
-  margin-bottom: 16px;
 }
 
 .section-lead {
@@ -920,20 +892,6 @@ code {
 }
 
 /* ---- downloads --------------------------------------------------------- */
-.version-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 0.82em;
-  font-weight: 600;
-  vertical-align: 1px;
-}
-
 .download-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1106,21 +1064,6 @@ code {
   letter-spacing: -0.01em;
 }
 
-.tag {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-family: var(--font);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  vertical-align: 1px;
-}
-
 .cmd-row {
   display: flex;
   align-items: center;
@@ -1209,10 +1152,6 @@ code {
   grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
   gap: 54px;
   align-items: center;
-}
-
-.cli-copy .eyebrow {
-  margin-bottom: 16px;
 }
 
 .check-list {
@@ -1403,17 +1342,6 @@ details p a {
   z-index: 1;
 }
 
-.cta-card .eyebrow {
-  border-color: var(--invert-border);
-  background: transparent;
-  color: var(--invert-muted);
-}
-
-.cta-card .eyebrow-dot {
-  background: var(--invert-fg);
-  box-shadow: none;
-}
-
 .cta-card h2 {
   font-size: clamp(2rem, 3.8vw, 3.1rem);
 }
@@ -1558,16 +1486,9 @@ details p a {
 }
 
 .page-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
   margin-top: 18px;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.9rem;
 }
 
 .page-lede {
