@@ -165,9 +165,12 @@ impl App {
         let mut pending: Option<(Action, Device)> = None;
 
         let st = self.settings.clone();
-        // `TableBuilder::rows` adds the vertical item spacing (8 px) to this
-        // height: 25 + 8 = 33 px per row, so all 11 demo rows fit at 760 px.
+        // TableBuilder adds the vertical item spacing (8 px) to the base row
+        // height, and cells never get smaller than `interact_size.y`. Both are
+        // set here so rows are 33 px (26 px compact) and the full 11-device
+        // demo list fits in the default 1280x760 window.
         let row_height = if st.compact { 18.0 } else { 25.0 };
+        ui.spacing_mut().interact_size.y = row_height;
         let slow = st.slow_ms;
 
         let mut cols: Vec<(SortBy, &str, Column)> =
