@@ -213,7 +213,7 @@ impl App {
     }
 
     pub(crate) fn update_vendors_async(&mut self, ctx: &egui::Context) {
-        if self.busy {
+        if self.busy || self.demo {
             return;
         }
         self.busy = true;
@@ -245,7 +245,9 @@ impl App {
                 },
             ));
         }
-        save_settings(&self.settings);
+        if !self.demo {
+            save_settings(&self.settings);
+        }
     }
 }
 

@@ -2,6 +2,7 @@
 name = "arpwise"
 version = "0.5.2"
 edition = "2024"
+rust-version = "1.95"
 description = "Fast, driver-free local network scanner with a clean GUI: devices, vendors, latency, history, Wake-on-LAN."
 license = "GPL-3.0-only"
 authors = ["Qoats"]

@@ -9,7 +9,8 @@ Security issues should be reported privately as described in
 
 ## Prerequisites
 
-- A recent stable [Rust](https://rustup.rs) toolchain (edition 2024, Rust 1.85+).
+- A recent stable [Rust](https://rustup.rs) toolchain (edition 2024; Rust 1.95+
+  is required by the current GUI dependencies, see `rust-version` in `Cargo.toml`).
 - Windows: the MSVC build tools (Visual Studio "Desktop development with C++"
   workload). Linux: a C linker and the usual X11/Wayland/OpenGL development
   packages used by `eframe` (see the `depends`/`recommends` lists in

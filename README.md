@@ -125,7 +125,7 @@ Run `arpwise-gui`. Leave the **Réseau** field empty for automatic detection, or
 
 ## Limits
 
-ArpWise finds devices on the same local IPv4 subnet. ARP does not cross routers, so devices on other routed networks are out of reach. Only private networks of /16 or smaller are scanned.
+ArpWise finds devices on the same local IPv4 subnet. ARP does not cross routers, so devices on other routed networks are out of reach. Only private networks of /20 or smaller (up to 4094 hosts) are scanned; for a larger network, scan it one /20 at a time.
 
 ## Contributing
 

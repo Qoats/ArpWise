@@ -196,15 +196,43 @@ pub fn format_ports(ip: Ipv4Addr, open: &[OpenPort], scanned: usize) -> String {
     lines.join("\n")
 }
 
+/// Parse a MAC address written as `aa:bb:cc:dd:ee:ff`, `aa-bb-cc-dd-ee-ff`
+/// or twelve hexadecimal digits. Anything else is rejected.
+fn parse_mac(mac: &str) -> Result<[u8; 6], String> {
+    let invalid = || format!("Adresse MAC invalide : {mac}");
+    let text = mac.trim();
+    let hex = if text.contains(':') || text.contains('-') {
+        let separator = if text.contains(':') { ':' } else { '-' };
+        let other = if separator == ':' { '-' } else { ':' };
+        if text.contains(other) {
+            return Err(invalid());
+        }
+        let parts: Vec<&str> = text.split(separator).collect();
+        let valid_parts = parts
+            .iter()
+            .all(|part| part.len() == 2 && part.chars().all(|c| c.is_ascii_hexdigit()));
+        if parts.len() != 6 || !valid_parts {
+            return Err(invalid());
+        }
+        parts.concat()
+    } else {
+        let valid = text.len() == 12 && text.chars().all(|c| c.is_ascii_hexdigit());
+        if !valid {
+            return Err(invalid());
+        }
+        text.to_string()
+    };
+
+    let mut bytes = [0u8; 6];
+    for (index, byte) in bytes.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16).map_err(|_| invalid())?;
+    }
+    Ok(bytes)
+}
+
 /// Send a Wake-on-LAN magic packet.
 pub fn wake_on_lan(mac: &str, broadcast: Ipv4Addr) -> Result<(), String> {
-    let hex: String = mac.chars().filter(char::is_ascii_hexdigit).collect();
-    if hex.len() != 12 {
-        return Err(format!("Adresse MAC invalide : {mac}"));
-    }
-    let bytes: Vec<u8> = (0..6)
-        .map(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap_or(0))
-        .collect();
+    let bytes = parse_mac(mac)?;
 
     let mut packet = vec![0xffu8; 6];
     for _ in 0..16 {
@@ -238,6 +266,24 @@ mod tests {
         assert_eq!(parse_latency("octets=32 temps<1ms TTL=128"), Some(1.0));
         assert_eq!(parse_latency("64 bytes: icmp_seq=1 ttl=64 time=0.53 ms"), Some(0.53));
         assert_eq!(parse_latency("Délai d'attente de la demande dépassé."), None);
+    }
+
+    #[test]
+    fn parses_strict_mac_addresses() {
+        let expected = [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff];
+        assert_eq!(parse_mac("aa:bb:cc:dd:ee:ff"), Ok(expected));
+        assert_eq!(parse_mac("AA-BB-CC-DD-EE-FF"), Ok(expected));
+        assert_eq!(parse_mac("aabbccddeeff"), Ok(expected));
+        for bad in [
+            "zz:zz",
+            "aa:bb:cc:dd:ee",
+            "aa:bb:cc:dd:ee:ff:00",
+            "aa:bb-cc:dd:ee:ff",
+            "aa:bb:cc:dd:ee:ff!",
+            "aabbccddeeff00",
+        ] {
+            assert!(parse_mac(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

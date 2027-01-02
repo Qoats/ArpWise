@@ -61,7 +61,7 @@
                 Target="[INSTALLFOLDER]arpwise-gui.exe"
                 WorkingDirectory="INSTALLFOLDER" />
       <RemoveFolder Id="RemoveShortcutFolder" On="uninstall" />
-      <RegistryValue Root="HKCU" Key="Software\Qoats\ArpWise" Name="installed"
+      <RegistryValue Root="HKLM" Key="Software\Qoats\ArpWise" Name="installed"
                      Type="integer" Value="1" KeyPath="yes" />
     </Component>
   </Fragment>

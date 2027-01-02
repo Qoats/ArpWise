@@ -52,8 +52,12 @@ impl Network {
     }
 
     pub(crate) fn validate_scan(&self) -> Result<(), String> {
-        if self.prefix < 16 {
-            return Err("Réseau trop grand : /16 ou plus petit uniquement.".into());
+        // A /20 is 4094 hosts: small enough for a reliable, bounded scan.
+        if self.prefix < 20 {
+            return Err(
+                "Réseau trop grand : utilisez /20 ou un préfixe plus grand (4094 hôtes maximum)."
+                    .into(),
+            );
         }
         if !self.base_addr().is_private() {
             return Err("ArpWise ne scanne que les réseaux IPv4 privés.".into());
@@ -68,7 +72,7 @@ impl fmt::Display for Network {
     }
 }
 
-/// Parse a CIDR given by the user. Only private networks of /16 or smaller
+/// Parse a CIDR given by the user. Only private networks of /20 or smaller
 /// are accepted, to keep scans on the local network and reasonably sized.
 pub fn parse_network(value: &str) -> Result<Network, String> {
     let value = value.trim();
@@ -158,8 +162,10 @@ mod tests {
     fn rejects_public_and_huge_networks() {
         assert!(parse_network("8.8.8.0/24").is_err());
         assert!(parse_network("10.0.0.0/8").is_err());
+        assert!(parse_network("10.0.0.0/16").is_err());
         assert!(parse_network("pas-un-reseau").is_err());
         assert!(parse_network("192.168.1.0/33").is_err());
+        assert!(parse_network("10.0.0.0/20").is_ok());
     }
 
     #[test]
@@ -167,9 +173,10 @@ mod tests {
         let ip = Ipv4Addr::new(10, 12, 1, 2);
         assert!(scannable_interface_network(ip, Ipv4Addr::new(255, 0, 0, 0)).is_none());
         assert!(scannable_interface_network(ip, Ipv4Addr::new(255, 0, 255, 0)).is_none());
+        assert!(scannable_interface_network(ip, Ipv4Addr::new(255, 255, 0, 0)).is_none());
         assert_eq!(
-            scannable_interface_network(ip, Ipv4Addr::new(255, 255, 0, 0)),
-            Some(parse_network("10.12.0.0/16").unwrap()),
+            scannable_interface_network(ip, Ipv4Addr::new(255, 255, 240, 0)),
+            Some(parse_network("10.12.0.0/20").unwrap()),
         );
     }
 }

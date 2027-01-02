@@ -1,8 +1,8 @@
 //! ARP-based device discovery using native OS features.
 
 use std::net::{IpAddr, Ipv4Addr};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{mpsc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -111,6 +111,14 @@ fn discover(
     Ok(found.into_iter().flatten().collect())
 }
 
+/// On large subnets the kernel cannot keep every unresolved neighbour queued
+/// at once. Pacing the probes in small batches keeps them from being dropped
+/// (and hosts from being missed) without noticeably slowing down a /24.
+#[cfg(all(unix, not(target_os = "macos")))]
+const DISCOVERY_BATCH: usize = 64;
+#[cfg(all(unix, not(target_os = "macos")))]
+const DISCOVERY_BATCH_PAUSE: Duration = Duration::from_millis(15);
+
 #[cfg(all(unix, not(target_os = "macos")))]
 fn discover(
     network: &Network,
@@ -130,6 +138,10 @@ fn discover(
         let _ = socket.send_to(&[0u8], (*ip, 9));
         if let Some(report) = progress {
             report(index + 1, total);
+        }
+        let sent = index + 1;
+        if sent.is_multiple_of(DISCOVERY_BATCH) && sent < total {
+            thread::sleep(DISCOVERY_BATCH_PAUSE);
         }
     }
     thread::sleep(timeout);
@@ -195,17 +207,41 @@ pub fn scan_network(
     Ok(devices)
 }
 
-/// Reverse DNS can hang for many seconds on a home network. Every lookup runs
-/// in its own thread and we only wait this long for all of them together;
-/// devices that did not answer in time simply show no hostname.
+/// Reverse DNS can hang for many seconds on a home network. Lookups run on a
+/// small pool of worker threads and we only wait this long for all of them
+/// together; devices that did not answer in time simply show no hostname.
 const HOSTNAME_BUDGET: Duration = Duration::from_millis(1200);
+/// Upper bound on lookup threads per scan, so a hostile network cannot make
+/// the scanner spawn thousands of threads at once.
+const HOSTNAME_WORKERS: usize = 16;
 
 fn resolve_hostnames(devices: &mut [Device], budget: Duration) {
+    if devices.is_empty() {
+        return;
+    }
+    let ips: Arc<Vec<Ipv4Addr>> = Arc::new(devices.iter().map(|device| device.ip).collect());
+    let next = Arc::new(AtomicUsize::new(0));
+    let stop = Arc::new(AtomicBool::new(false));
     let (tx, rx) = mpsc::channel();
-    for device in devices.iter() {
-        let (tx, ip) = (tx.clone(), device.ip);
-        thread::spawn(move || {
-            let _ = tx.send((ip, resolve_hostname(ip)));
+    let workers = ips.len().min(HOSTNAME_WORKERS);
+
+    for _ in 0..workers {
+        let tx = tx.clone();
+        let ips = Arc::clone(&ips);
+        let next = Arc::clone(&next);
+        let stop = Arc::clone(&stop);
+        thread::spawn(move || loop {
+            if stop.load(Ordering::Relaxed) {
+                break;
+            }
+            let index = next.fetch_add(1, Ordering::Relaxed);
+            let Some(&ip) = ips.get(index) else {
+                break;
+            };
+            let name = resolve_hostname(ip);
+            if stop.load(Ordering::Relaxed) || tx.send((ip, name)).is_err() {
+                break;
+            }
         });
     }
     drop(tx);
@@ -222,6 +258,8 @@ fn resolve_hostnames(devices: &mut [Device], budget: Duration) {
             Err(_) => break,
         }
     }
+    // Let idle workers exit instead of continuing through the queue.
+    stop.store(true, Ordering::Relaxed);
 }
 
 #[cfg(test)]
@@ -232,6 +270,10 @@ mod tests {
     fn rejects_invalid_requests_before_discovery() {
         let oversized = Network::new(Ipv4Addr::new(10, 0, 0, 1), 8).unwrap();
         assert!(scan_network(&oversized, 1.0, None).is_err());
+
+        // A /16 is now too large as well: 65 534 hosts cannot be scanned reliably.
+        let still_oversized = Network::new(Ipv4Addr::new(10, 0, 0, 1), 16).unwrap();
+        assert!(scan_network(&still_oversized, 1.0, None).is_err());
 
         let network = Network::new(Ipv4Addr::new(10, 0, 0, 1), 24).unwrap();
         for timeout in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::MAX] {
