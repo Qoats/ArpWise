@@ -95,55 +95,23 @@ impl App {
             .latency_ms
             .map_or("—".into(), |ms| format!("{ms:.0} ms"));
 
-        egui::Grid::new("device_fields")
-            .num_columns(2)
-            .spacing([12.0, 5.0])
-            .show(ui, |ui| {
-                field_row(ui, "Adresse IP", &device.ip.to_string());
-                field_row(ui, "Adresse MAC", &device.mac);
-                field_row(ui, "Type", row.kind.label());
-                field_row(ui, "Fabricant", vendor);
-                field_row(ui, "Nom d’hôte", host);
-                if row.online {
-                    field_row(ui, "Latence", &latency);
-                }
-                field_row(ui, "Premier passage", &pretty_time(&row.first_seen));
-                field_row(ui, "Dernier passage", &pretty_time(&row.last_seen));
-            });
-
-        if let Some(series) = self.latency_history.get(&device.mac) {
-            if series.len() >= 2 {
-                ui.add_space(8.0);
-                sparkline(ui, series);
-            }
-        }
-
-        ui.add_space(2.0);
-        ui.label(
-            RichText::new("Étiquette")
-                .color(muted(ui))
-                .size(10.5),
-        );
-        ui.horizontal(|ui| {
-            let edit_width = (ui.available_width() - 100.0).max(120.0);
-            ui.add(egui::TextEdit::singleline(&mut self.label_edit).desired_width(edit_width));
-            if ui
-                .add(egui::Button::new("Enregistrer").min_size(egui::vec2(88.0, 30.0)))
-                .clicked()
-            {
-                self.labels.insert(
-                    normalize_mac(&device.mac),
-                    self.label_edit.trim().to_string(),
-                );
-                self.status = if self.demo {
-                    "Étiquette enregistrée (démo)".into()
-                } else {
-                    match save_labels(&self.labels) {
-                        Ok(()) => "Étiquette enregistrée".into(),
-                        Err(error) => error,
+        ui.scope(|ui| {
+            ui.spacing_mut().interact_size.y = 20.0;
+            egui::Grid::new("device_fields")
+                .num_columns(2)
+                .spacing([12.0, 5.0])
+                .show(ui, |ui| {
+                    field_row(ui, "Adresse IP", &device.ip.to_string());
+                    field_row(ui, "Adresse MAC", &device.mac);
+                    field_row(ui, "Type", row.kind.label());
+                    field_row(ui, "Fabricant", vendor);
+                    field_row(ui, "Nom d’hôte", host);
+                    if row.online {
+                        field_row(ui, "Latence", &latency);
                     }
-                };
-            }
+                    field_row(ui, "Premier passage", &pretty_time(&row.first_seen));
+                    field_row(ui, "Dernier passage", &pretty_time(&row.last_seen));
+                });
         });
 
         ui.add_space(10.0);
@@ -179,6 +147,41 @@ impl App {
         if let Some(action) = chosen {
             self.do_action(ctx, action, &device);
         }
+
+        if let Some(series) = self.latency_history.get(&device.mac) {
+            if series.len() >= 2 {
+                ui.add_space(10.0);
+                sparkline(ui, series);
+            }
+        }
+
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new("Étiquette")
+                .color(muted(ui))
+                .size(10.5),
+        );
+        ui.horizontal(|ui| {
+            let edit_width = (ui.available_width() - 100.0).max(120.0);
+            ui.add(egui::TextEdit::singleline(&mut self.label_edit).desired_width(edit_width));
+            if ui
+                .add(egui::Button::new("Enregistrer").min_size(egui::vec2(88.0, 30.0)))
+                .clicked()
+            {
+                self.labels.insert(
+                    normalize_mac(&device.mac),
+                    self.label_edit.trim().to_string(),
+                );
+                self.status = if self.demo {
+                    "Étiquette enregistrée (démo)".into()
+                } else {
+                    match save_labels(&self.labels) {
+                        Ok(()) => "Étiquette enregistrée".into(),
+                        Err(error) => error,
+                    }
+                };
+            }
+        });
     }
 
     fn network_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {

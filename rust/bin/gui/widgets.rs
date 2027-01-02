@@ -203,10 +203,11 @@ pub(crate) fn card(ui: &mut egui::Ui, width: f32, title: &str, value: &str, colo
         .fill(card_bg())
         .stroke(egui::Stroke::new(1.0, border_soft()))
         .corner_radius(egui::CornerRadius::same(14))
-        .inner_margin(egui::Margin::symmetric(16, 10))
+        .inner_margin(egui::Margin::symmetric(16, 9))
         .show(ui, |ui| {
             ui.set_min_width(inner);
             ui.set_max_width(inner);
+            ui.spacing_mut().item_spacing.y = 0.0;
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
@@ -220,7 +221,7 @@ pub(crate) fn card(ui: &mut egui::Ui, width: f32, title: &str, value: &str, colo
                     );
                 });
                 ui.add_space(1.0);
-                ui.label(RichText::new(value).size(24.0).color(color));
+                ui.label(RichText::new(value).size(23.0).color(color));
             });
         });
 }

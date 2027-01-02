@@ -44,7 +44,7 @@ impl App {
 
     pub(crate) fn table(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         self.stats(ui);
-        ui.add_space(10.0);
+        ui.add_space(8.0);
 
         let visible = self.visible();
         let count = if visible.len() == self.rows.len() {
@@ -74,7 +74,7 @@ impl App {
                 .on_hover_text("Ctrl+F");
             });
         });
-        ui.add_space(6.0);
+        ui.add_space(4.0);
 
         let slow_label = format!("Lents (≥ {:.0} ms)", self.settings.slow_ms);
         ui.horizontal_wrapped(|ui| {
@@ -105,7 +105,7 @@ impl App {
                     }
                 });
         });
-        ui.add_space(6.0);
+        ui.add_space(4.0);
 
         if visible.is_empty() {
             ui.add_space(64.0);
@@ -165,7 +165,7 @@ impl App {
         let mut pending: Option<(Action, Device)> = None;
 
         let st = self.settings.clone();
-        let row_height = if st.compact { 24.0 } else { 32.0 };
+        let row_height = if st.compact { 24.0 } else { 31.0 };
         let slow = st.slow_ms;
 
         let mut cols: Vec<(SortBy, &str, Column)> =
@@ -211,7 +211,7 @@ impl App {
         }
 
         builder
-            .header(28.0, |mut header| {
+            .header(26.0, |mut header| {
                 for (column, title, _) in &cols {
                     header.col(|ui| {
                         let arrow = if self.sort == *column {
