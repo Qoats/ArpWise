@@ -28,7 +28,7 @@ pub(crate) fn sparkline(ui: &mut egui::Ui, series: &[f64]) {
             .size(10.5),
     );
     let (rect, _) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 58.0), egui::Sense::hover());
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 52.0), egui::Sense::hover());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 10.0, field_bg());
     painter.rect_stroke(
@@ -72,7 +72,7 @@ pub(crate) fn sparkline(ui: &mut egui::Ui, series: &[f64]) {
         .color(muted(ui))
         .small(),
     );
-    ui.add_space(6.0);
+    ui.add_space(4.0);
 }
 
 pub(crate) fn muted(ui: &egui::Ui) -> Color32 {
@@ -203,7 +203,7 @@ pub(crate) fn card(ui: &mut egui::Ui, width: f32, title: &str, value: &str, colo
         .fill(card_bg())
         .stroke(egui::Stroke::new(1.0, border_soft()))
         .corner_radius(egui::CornerRadius::same(14))
-        .inner_margin(egui::Margin::symmetric(16, 12))
+        .inner_margin(egui::Margin::symmetric(16, 10))
         .show(ui, |ui| {
             ui.set_min_width(inner);
             ui.set_max_width(inner);
@@ -219,8 +219,8 @@ pub(crate) fn card(ui: &mut egui::Ui, width: f32, title: &str, value: &str, colo
                             .size(10.5),
                     );
                 });
-                ui.add_space(2.0);
-                ui.label(RichText::new(value).size(26.0).color(color));
+                ui.add_space(1.0);
+                ui.label(RichText::new(value).size(24.0).color(color));
             });
         });
 }
